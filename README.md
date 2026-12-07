@@ -9,7 +9,8 @@
 ```bash
 npm ci
 npm run dev        # http://localhost:5173
-npm run build      # tsc + сборка в dist/index.html (single file)
+npm test           # vitest: модель, форматы, стор
+npm run build      # типы + тесты + сборка dist/index.html (single file)
 npm run preview
 npm run typecheck  # только проверка типов
 ```
@@ -42,7 +43,14 @@ src/
   lib/theme.ts, view.ts — палитра, шрифты, преобразования вида
   components/           — Canvas (жесты), MapGraphic (SVG), панели, палитра, справка
   hooks/useGlobal.ts    — глобальные горячие клавиши и буфер обмена / drag&drop файлов
+tests/
+  model.test.ts         — обход/правки дерева, sanitizeDoc на недоверенных данных
+  formats.test.ts       — outline / Markdown / OPML: сериализация и разбор
+  store.test.ts         — правка, undo/redo, связи, autosave и переполнение хранилища
 ```
+
+Тесты не зависят от DOM-рендера: проверяется логика (`vitest` + `jsdom` только ради `DOMParser`
+в разборе OPML). CI на GitHub Actions прогоняет типы, тесты и сборку на каждый PR.
 
 Ключевая идея: модель иммутабельна, `Doc` — обычный JSON, любая правка идёт через
 чистые функции из `lib/model.ts` и один `apply()` в сторе, поэтому undo/redo и

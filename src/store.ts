@@ -707,6 +707,8 @@ export const useStore = create<State>((set, get) => {
 
 /* ---------- автосохранение ---------- */
 
+let saveFailed = false;
+
 function save() {
   const s = useStore.getState();
   try {
@@ -717,16 +719,14 @@ function save() {
       settings: s.settings,
     };
     localStorage.setItem(KEY, JSON.stringify(data));
-    localStorage.removeItem('mindmap:save-error');
+    saveFailed = false;
   } catch (e) {
     // хранилище переполнено (лимит ~5 МБ) или недоступно (приватный режим)
-    const first = !localStorage.getItem('mindmap:save-error');
-    try {
-      localStorage.setItem('mindmap:save-error', '1');
-    } catch {
-      /* хранилище недоступно целиком */
+    // флаг живёт в памяти: запись флага в localStorage при квоте тоже упадёт
+    if (!saveFailed) {
+      saveFailed = true;
+      useStore.getState().notify('Не удалось сохранить: хранилище переполнено');
     }
-    if (first) useStore.getState().notify('Не удалось сохранить: хранилище переполнено');
     console.warn('mindmap: save failed', e);
   }
 }
