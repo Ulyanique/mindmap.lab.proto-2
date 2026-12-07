@@ -135,16 +135,26 @@ export function copyAs(kind: 'txt' | 'md') {
 
 /* ---------- импорт ---------- */
 
+/** Предел размера импортируемого файла: защита от случайного «битого» выбора. */
+const MAX_IMPORT_BYTES = 20 * 1024 * 1024;
+
 export async function readImport(file: File): Promise<Doc[]> {
+  if (file.size > MAX_IMPORT_BYTES) throw new Error('файл больше 20 МБ');
   const text = await file.text();
   const name = file.name.toLowerCase();
   const base = file.name.replace(/\.[^.]+$/, '') || 'Импорт';
   const head = text.trim();
   if (!head) throw new Error('файл пуст');
   if (name.endsWith('.json') || head.startsWith('{') || head.startsWith('[')) {
-    const data = JSON.parse(text);
-    const raws = Array.isArray(data) ? data : Array.isArray(data?.docs) ? data.docs : data?.doc ? [data.doc] : [data];
-    const docs = raws.map(sanitizeDoc).filter(Boolean) as Doc[];
+    let data: unknown;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      throw new Error('некорректный JSON');
+    }
+    const bag = data as { docs?: unknown; doc?: unknown } | null;
+    const raws: unknown[] = Array.isArray(data) ? data : Array.isArray(bag?.docs) ? bag.docs : bag?.doc ? [bag.doc] : [data];
+    const docs = raws.map(sanitizeDoc).filter((d): d is Doc => d !== null);
     if (!docs.length) throw new Error('в файле нет карт');
     return docs;
   }

@@ -11,6 +11,11 @@ const __dirname = path.dirname(__filename);
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss(), viteSingleFile()],
+  server: {
+    // предпросмотр в песочнице приходит с отдельного хоста (*.e2b.app)
+    host: true,
+    allowedHosts: [".e2b.app", "localhost"],
+  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "src"),

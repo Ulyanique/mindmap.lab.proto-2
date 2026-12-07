@@ -130,6 +130,11 @@ export function useShortcuts(ref: Ref) {
         return;
       }
 
+      // не перехватываем системные сочетания (Ctrl+R, F5, Ctrl+P и т. п.)
+      // (Alt+Shift+… оставляем приложению — Ctrl/⌘ уже разобраны выше)
+      const systemLike = e.altKey && !e.shiftKey;
+      if (systemLike || e.code === 'F5' || e.code === 'F11' || e.code === 'F12') return;
+
       switch (e.key) {
         case 'Tab':
           e.preventDefault();

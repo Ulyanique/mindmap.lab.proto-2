@@ -33,6 +33,9 @@ import { HOME, type View, zoomAt } from './lib/view';
 
 const KEY = 'mindmap:v1';
 
+/** Потолок стека истории: каждый шаг держит полную копию дерева. */
+const MAX_UNDO = 60;
+
 export interface Settings {
   theme: ThemeName;
   edge: EdgeStyle;
@@ -179,6 +182,8 @@ let raf = 0;
 export const cancelFly = () => cancelAnimationFrame(raf);
 let toastTimer: number | undefined;
 
+export const STORAGE_KEY = KEY;
+
 export const useStore = create<State>((set, get) => {
   const persisted = load();
   const docsArr = persisted?.docs ?? [sampleDoc()];
@@ -206,7 +211,7 @@ export const useStore = create<State>((set, get) => {
     const history =
       next === base || opts.silent
         ? s.history
-        : { ...s.history, [s.activeId]: { past: [...h.past, base].slice(-200), future: [] } };
+        : { ...s.history, [s.activeId]: { past: [...h.past, base].slice(-MAX_UNDO), future: [] } };
     set({ docs: { ...s.docs, [s.activeId]: { ...next, updated: Date.now() } }, history, ...opts.extra });
   };
 
@@ -337,7 +342,10 @@ export const useStore = create<State>((set, get) => {
         const doc = cur();
         const parent = doc.nodes[e.id]?.parent ?? doc.root;
         set({ docs: { ...s.docs, [s.activeId]: e.base }, editing: null, sel: [parent], focus: parent });
-      } else set({ editing: null });
+      } else {
+        // черновик живёт только в editing.draft, документ не менялся — достаточно закрыть
+        set({ editing: null });
+      }
     },
     deleteSel: () => {
       const s = get();
@@ -709,8 +717,17 @@ function save() {
       settings: s.settings,
     };
     localStorage.setItem(KEY, JSON.stringify(data));
-  } catch {
-    /* переполнено хранилище или оно недоступно */
+    localStorage.removeItem('mindmap:save-error');
+  } catch (e) {
+    // хранилище переполнено (лимит ~5 МБ) или недоступно (приватный режим)
+    const first = !localStorage.getItem('mindmap:save-error');
+    try {
+      localStorage.setItem('mindmap:save-error', '1');
+    } catch {
+      /* хранилище недоступно целиком */
+    }
+    if (first) useStore.getState().notify('Не удалось сохранить: хранилище переполнено');
+    console.warn('mindmap: save failed', e);
   }
 }
 

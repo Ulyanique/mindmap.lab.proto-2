@@ -303,26 +303,35 @@ export function docFromTrees(trees: Tree[], fallbackTitle = 'Импорт'): Doc
 
 /* ---------- валидация импортируемых данных ---------- */
 
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+
 const SHAPES: Shape[] = ['auto', 'none', 'line', 'box', 'fill'];
 const LAYOUTS: LayoutMode[] = ['right', 'both', 'down'];
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function sanitizeDoc(raw: any): Doc | null {
-  if (!raw || typeof raw !== 'object' || !raw.nodes || typeof raw.nodes !== 'object') return null;
-  const src = raw.nodes as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-  const rootId: string | undefined =
-    typeof raw.root === 'string' && src[raw.root]
+/**
+ * Приводит произвольный объект (импорт файла, localStorage, буфер) к валидной карте.
+ * Узлы вне графа потомков корня и циклы отбрасываются, поэтому на вход можно подавать
+ * недоверенные данные любого размера и формы.
+ */
+export function sanitizeDoc(raw: unknown): Doc | null {
+  if (!isRecord(raw) || !isRecord(raw.nodes)) return null;
+  const src = raw.nodes;
+  const rootId =
+    typeof raw.root === 'string' && isRecord(src[raw.root])
       ? raw.root
-      : Object.keys(src).find((k) => src[k] && !src[k].parent);
+      : Object.keys(src).find((k) => isRecord(src[k]) && src[k].parent == null);
   if (!rootId) return null;
+
   const nodes: Record<string, MNode> = {};
   const visit = (id: string, parent: string | null): boolean => {
     const s = src[id];
-    if (nodes[id] || !s || typeof s !== 'object') return false;
+    // `nodes[id]` защищает от циклов и повторного входа
+    if (nodes[id] || !isRecord(s)) return false;
     const n: MNode = { id, parent, children: [], text: typeof s.text === 'string' ? s.text : '' };
     if (typeof s.note === 'string' && s.note) n.note = s.note;
     if (typeof s.color === 'string' && s.color) n.color = s.color;
-    if (SHAPES.includes(s.shape) && s.shape !== 'auto') n.shape = s.shape;
+    if (typeof s.shape === 'string' && SHAPES.includes(s.shape as Shape) && s.shape !== 'auto')
+      n.shape = s.shape as Shape;
     if (s.collapsed === true) n.collapsed = true;
     if (s.task === 'todo' || s.task === 'done') n.task = s.task;
     nodes[id] = n;
@@ -332,16 +341,19 @@ export function sanitizeDoc(raw: any): Doc | null {
     return true;
   };
   visit(rootId, null);
+
   const links: Link[] = (Array.isArray(raw.links) ? raw.links : [])
-    .filter((l: any) => l && nodes[l.from] && nodes[l.to] && l.from !== l.to) // eslint-disable-line @typescript-eslint/no-explicit-any
-    .map((l: any) => ({ id: typeof l.id === 'string' ? l.id : uid(), from: l.from, to: l.to })); // eslint-disable-line @typescript-eslint/no-explicit-any
+    .filter((l): l is Record<string, unknown> => isRecord(l) && typeof l.from === 'string' && !!nodes[l.from])
+    .filter((l) => typeof l.to === 'string' && !!nodes[l.to] && l.from !== l.to)
+    .map((l) => ({ id: typeof l.id === 'string' ? l.id : uid(), from: l.from as string, to: l.to as string }));
+
   const now = Date.now();
   return {
     id: typeof raw.id === 'string' && raw.id ? raw.id : uid(),
     root: rootId,
     nodes,
     links,
-    layout: LAYOUTS.includes(raw.layout) ? raw.layout : 'both',
+    layout: typeof raw.layout === 'string' && LAYOUTS.includes(raw.layout as LayoutMode) ? (raw.layout as LayoutMode) : 'both',
     created: typeof raw.created === 'number' ? raw.created : now,
     updated: typeof raw.updated === 'number' ? raw.updated : now,
   };
