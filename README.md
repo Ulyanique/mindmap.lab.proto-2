@@ -47,11 +47,12 @@ tests/
   model.test.ts         — обход/правки дерева, sanitizeDoc на недоверенных данных
   formats.test.ts       — outline / Markdown / OPML: сериализация и разбор
   store.test.ts         — правка, undo/redo, связи, autosave и переполнение хранилища
+  layout.test.ts        — раскладка дерева, LayoutCache (переиспользование геометрии при наборе текста)
 ```
 
 Тесты не зависят от DOM-рендера: проверяется логика (`vitest` + `jsdom` только ради `DOMParser`
-в разборе OPML). Заготовка CI (типы + тесты + сборка на каждый PR) — `docs/ci.yml.example`: скопируйте её в
-`.github/workflows/ci.yml`.
+в разборе OPML и стаба canvas-измерения текста в `layout.test.ts`). Заготовка CI (типы + тесты + сборка
+на каждый PR) — `docs/ci.yml.example`: скопируйте её в `.github/workflows/ci.yml`.
 
 Ключевая идея: модель иммутабельна, `Doc` — обычный JSON, любая правка идёт через
 чистые функции из `lib/model.ts` и один `apply()` в сторе, поэтому undo/redo и

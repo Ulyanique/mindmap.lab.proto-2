@@ -99,7 +99,28 @@ const MAX_TEXT_W = 280;
 const CHECK_W = 20;
 const NOTE_W = 18;
 
-export function computeLayout(doc: Doc, editId?: string, editText?: string): Layout {
+/**
+ * Перенос и измерение текста — самая дорогая часть раскладки на больших картах
+ * (сотни/тысячи узлов). Пока пользователь печатает в одном узле, computeLayout
+ * вызывается на каждое нажатие клавиши, но текст меняется только у одного узла —
+ * у остальных геометрия (переносы строк, ширина, высота) гарантированно та же.
+ * LayoutCache хранит её по id узла и переиспользует, если «отпечаток» входных
+ * данных (глубина/текст/наличие задачи и заметки) не изменился, избавляя от
+ * повторного wrapText для всех остальных узлов. Это чистая оптимизация:
+ * результат раскладки идентичен версии без кеша.
+ */
+interface GeomEntry {
+  key: string;
+  lines: string[];
+  w: number;
+  h: number;
+  lh: number;
+  tx: number;
+  empty: boolean;
+}
+export type LayoutCache = Map<string, GeomEntry>;
+
+export function computeLayout(doc: Doc, editId?: string, editText?: string, cache?: LayoutCache): Layout {
   const { nodes, root } = doc;
   const boxes: Record<string, Box> = {};
   const order: string[] = [];
@@ -125,32 +146,40 @@ export function computeLayout(doc: Doc, editId?: string, editText?: string): Lay
     const editing = id === editId;
     const text = editing ? (editText ?? '') : n.text;
     const empty = !text.trim() && !editing;
-    const font = `${st.fw} ${st.fs}px ${FONT_NODE}`;
-    const { lines, w: tw } = wrapText(empty ? 'Пусто' : text, font, MAX_TEXT_W);
-    const lh = Math.round(st.fs * 1.35);
     const hasTask = !!n.task;
     const hasNote = !!n.note;
-    const tx = st.px + (hasTask ? CHECK_W : 0);
-    const w = tx + st.px + (hasNote ? NOTE_W : 0) + Math.max(tw, 24) + 2;
-    const h = lines.length * lh + st.py * 2;
+
+    const fp = `${depth}|${hasTask}|${hasNote}|${empty ? '\u0000empty' : text}`;
+    let geom = cache?.get(id);
+    if (!geom || geom.key !== fp) {
+      const font = `${st.fw} ${st.fs}px ${FONT_NODE}`;
+      const { lines, w: tw } = wrapText(empty ? 'Пусто' : text, font, MAX_TEXT_W);
+      const lh = Math.round(st.fs * 1.35);
+      const tx = st.px + (hasTask ? CHECK_W : 0);
+      const w = tx + st.px + (hasNote ? NOTE_W : 0) + Math.max(tw, 24) + 2;
+      const h = lines.length * lh + st.py * 2;
+      geom = { key: fp, lines, w, h, lh, tx, empty };
+      cache?.set(id, geom);
+    }
+
     const shape =
       n.shape && n.shape !== 'auto' ? n.shape : depth === 0 ? 'fill' : depth === 1 ? 'box' : 'line';
     boxes[id] = {
       id,
       x: 0,
       y: 0,
-      w,
-      h,
+      w: geom.w,
+      h: geom.h,
       depth,
       side: 'c',
-      lines,
-      empty,
+      lines: geom.lines,
+      empty: geom.empty,
       fs: st.fs,
       fw: st.fw,
-      lh,
+      lh: geom.lh,
       px: st.px,
       py: st.py,
-      tx,
+      tx: geom.tx,
       shape,
       color,
       kids: n.children.length > 0,
@@ -163,6 +192,11 @@ export function computeLayout(doc: Doc, editId?: string, editText?: string): Lay
     if (!n.collapsed) n.children.forEach((c) => build(c, depth + 1, color));
   };
   build(root, 0);
+
+  if (cache) {
+    const alive = new Set(order);
+    for (const id of cache.keys()) if (!alive.has(id)) cache.delete(id);
+  }
 
   const kidsOf = (id: string) => (nodes[id].collapsed ? [] : nodes[id].children);
   const mainSize = (b: Box) => (horizontal ? b.w : b.h);

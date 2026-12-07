@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useStore } from './store';
-import { computeLayout } from './lib/layout';
+import { computeLayout, type LayoutCache } from './lib/layout';
 import { titleOf } from './lib/model';
 import { useClipboardAndDrop, useShortcuts } from './hooks/useGlobal';
 import { Canvas } from './components/Canvas';
@@ -22,7 +22,13 @@ export default function App() {
   const toast = useStore((s) => s.toast);
   const linkFrom = useStore((s) => s.linkFrom);
 
-  const layout = useMemo(() => computeLayout(doc, editId, draft), [doc, editId, draft]);
+  // Переживает перерисовки: позволяет computeLayout не пересчитывать перенос
+  // текста для узлов, которые не менялись (см. комментарий к LayoutCache).
+  const layoutCache = useRef<LayoutCache>(new Map());
+  const layout = useMemo(
+    () => computeLayout(doc, editId, draft, layoutCache.current),
+    [doc, editId, draft],
+  );
   const ref = useRef({ doc, layout });
   ref.current = { doc, layout };
 
