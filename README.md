@@ -2,7 +2,13 @@
 
 Строгий минималистичный редактор карт мыслей: React 19 + TypeScript + Vite + Tailwind 4 + Zustand.
 Работает полностью в браузере, данные — в `localStorage`, сборка — один самодостаточный `index.html`
-(через `vite-plugin-singlefile`), который можно открыть с диска.
+(через `vite-plugin-singlefile`), который можно открыть с диска. Интерфейс адаптивен — от телефона
+до широкого монитора, с полноценной поддержкой сенсорного ввода.
+
+Смотрите также: [`ROADMAP.md`](ROADMAP.md) (куда движется проект),
+[`CHANGELOG.md`](CHANGELOG.md) (что изменилось), [`AGENTS.md`](AGENTS.md)
+(руководство для тех, кто правит код — человек или агент),
+[`docs/analysis.md`](docs/analysis.md) (детальный разбор архитектуры).
 
 ## Быстрый старт
 
@@ -24,7 +30,10 @@ npm run typecheck  # только проверка типов
 - Палитра команд (`Ctrl/⌘+K`) и поиск по узлам (`Ctrl/⌘+F`) в одном компоненте.
 - Undo / redo с ограниченным стеком, автосохранение в `localStorage`.
 - Экспорт: PNG, SVG, JSON, Markdown, OPML, текстовый список; импорт: JSON, OPML, Markdown, отступы табами.
-- Миникарта, инспектор, светлая / тёмная тема, мобильные жесты (pinch-zoom, панорама).
+- Миникарта, инспектор, светлая / тёмная тема.
+- Мобильный и сенсорный интерфейс: pinch-zoom, панорама пальцем, панели карт/инспектора выезжают
+  поверх холста на узких экранах, нижняя панель действий (`MobileDock`) в зоне большого пальца,
+  крупные цели нажатия на любом устройстве с неточным указателем (`@media (pointer: coarse)`).
 
 ## Горячие клавиши
 
@@ -34,14 +43,20 @@ npm run typecheck  # только проверка типов
 
 ```
 src/
-  store.ts              — всё состояние (Zustand) + история + персистентность
+  store/                — состояние (Zustand), собрано из слайсов — см. AGENTS.md за подробностями
+    index.ts              — сборка слайсов + подключение автосохранения
+    types.ts               — State и типы слайсов
+    helpers.ts, persistence.ts — apply()/история, загрузка и сохранение в localStorage
+    docsSlice, historySlice, selectionSlice, editingSlice,
+    linksSlice, clipboardSlice, viewSlice, uiSlice — по файлу на домен состояния
   lib/model.ts          — типы, чистые операции над деревом, sanitizeDoc для недоверенных данных
-  lib/layout.ts         — измерение текста (canvas), укладка дерева, геометрия рёбер, навигация, drop-зоны
+  lib/layout.ts         — измерение текста (canvas), укладка дерева, геометрия рёбер, LayoutCache
   lib/formats.ts        — сериализация и разбор (outline / Markdown / OPML)
   lib/io.tsx            — импорт/экспорт файлов, растеризация SVG→PNG, fit/zoom
   lib/commands.ts       — реестр команд для палитры и справки
   lib/theme.ts, view.ts — палитра, шрифты, преобразования вида
-  components/           — Canvas (жесты), MapGraphic (SVG), панели, палитра, справка
+  components/           — Canvas (жесты), MapGraphic (SVG), панели (Toolbar/Sidebar/Inspector/
+                          StatusBar/MobileDock), палитра, справка
   hooks/useGlobal.ts    — глобальные горячие клавиши и буфер обмена / drag&drop файлов
 tests/
   model.test.ts         — обход/правки дерева, sanitizeDoc на недоверенных данных
