@@ -80,14 +80,21 @@ export function parseOutline(src: string): Tree[] {
 }
 
 const esc = (s: string) =>
-  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/\n/g, '&#10;');
+  s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/\n/g, '&#10;');
 
 export function toOpml(doc: Doc): string {
   const walk = (id: string, d: number): string => {
     const n = doc.nodes[id];
     const pad = '  '.repeat(d + 2);
     const attrs =
-      `text="${esc(n.text)}"` + (n.note ? ` _note="${esc(n.note)}"` : '') + (n.task === 'done' ? ' _status="checked"' : '');
+      `text="${esc(n.text)}"` +
+      (n.note ? ` _note="${esc(n.note)}"` : '') +
+      (n.task === 'done' ? ' _status="checked"' : '');
     if (!n.children.length) return `${pad}<outline ${attrs}/>`;
     return `${pad}<outline ${attrs}>\n${n.children.map((c) => walk(c, d + 1)).join('\n')}\n${pad}</outline>`;
   };

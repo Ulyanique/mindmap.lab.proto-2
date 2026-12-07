@@ -1,6 +1,10 @@
 import { type Doc, type Tree, docFromTrees } from './model';
 
-const t = (text: string, children: Tree[] = [], extra: Partial<Tree> = {}): Tree => ({ text, children, ...extra });
+const t = (text: string, children: Tree[] = [], extra: Partial<Tree> = {}): Tree => ({
+  text,
+  children,
+  ...extra,
+});
 
 export function sampleDoc(): Doc {
   const doc = docFromTrees([

@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store';
 import { getCommands } from '../lib/commands';
 import { centerOnFocus } from '../lib/io';
-import { descendants, pathTo } from '../lib/model';
+import { searchNodes } from '../lib/search';
 import { cn } from '../utils/cn';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 import { Icon } from './Icon';
 
 interface Item {
@@ -16,10 +17,14 @@ interface Item {
 
 export function Palette() {
   const mode = useStore((s) => s.palette);
-  const doc = useStore((s) => s.docs[s.activeId]);
+  const docs = useStore((s) => s.docs);
+  const order = useStore((s) => s.order);
+  const activeId = useStore((s) => s.activeId);
   const [q, setQ] = useState('');
   const [idx, setIdx] = useState(0);
   const listRef = useRef<HTMLUListElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(panelRef, mode !== null);
   const cmds = useMemo(() => (mode === 'all' ? getCommands() : []), [mode]);
 
   const items = useMemo<Item[]>(() => {
@@ -31,26 +36,23 @@ export function Palette() {
         out.push({ key: c.id, group: c.group, label: c.label, hint: c.keys, run: c.run });
     }
     if (mode === 'nodes' || tokens.length) {
-      let n = 0;
-      for (const id of descendants(doc, doc.root)) {
-        const node = doc.nodes[id];
-        if (tokens.length && !match((node.text + ' ' + (node.note ?? '')).toLowerCase())) continue;
-        const p = pathTo(doc, id).slice(0, -1);
+      for (const hit of searchNodes(docs, order, activeId, q)) {
         out.push({
-          key: 'n:' + id,
+          key: 'n:' + hit.docId + ':' + hit.id,
           group: 'Узлы',
-          label: node.text.replace(/\s+/g, ' ') || '…',
-          hint: p.length ? p.map((x) => doc.nodes[x].text.replace(/\s+/g, ' ')).slice(-2).join(' / ') : undefined,
+          label: hit.label,
+          hint: [hit.mapHint, hit.pathHint].filter(Boolean).join(' › ') || undefined,
           run: () => {
-            useStore.getState().reveal(id);
+            const st = useStore.getState();
+            if (hit.docId !== st.activeId) st.openDoc(hit.docId);
+            st.reveal(hit.id);
             setTimeout(centerOnFocus, 30);
           },
         });
-        if (++n >= 60) break;
       }
     }
     return out;
-  }, [q, cmds, doc, mode]);
+  }, [q, cmds, docs, order, activeId, mode]);
 
   useEffect(() => setIdx(0), [q]);
   useEffect(() => {
@@ -72,17 +74,20 @@ export function Palette() {
       onMouseDown={close}
     >
       <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={mode === 'all' ? 'Палитра команд' : 'Поиск по узлам'}
         className="w-[580px] max-w-full border border-ink bg-paper"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3 border-b border-line px-4">
           <Icon name={mode === 'all' ? 'command' : 'search'} size={14} />
           <input
-            autoFocus
             value={q}
             spellCheck={false}
             onChange={(e) => setQ(e.target.value)}
-            placeholder={mode === 'all' ? 'Команда или узел…' : 'Найти узел…'}
+            placeholder={mode === 'all' ? 'Команда или узел…' : 'Найти узел во всех картах…'}
             onKeyDown={(e) => {
               e.stopPropagation();
               if (e.nativeEvent.isComposing) return;
@@ -112,7 +117,9 @@ export function Palette() {
           {items.map((it, i) => (
             <li key={it.key}>
               {(i === 0 || items[i - 1].group !== it.group) && (
-                <div className="px-4 pt-3 pb-1 text-[10px] tracking-[0.16em] text-mute uppercase">{it.group}</div>
+                <div className="px-4 pt-3 pb-1 text-[10px] tracking-[0.16em] text-mute uppercase">
+                  {it.group}
+                </div>
               )}
               <button
                 type="button"
@@ -126,7 +133,9 @@ export function Palette() {
               >
                 <span className="truncate">{it.label}</span>
                 {it.hint && (
-                  <span className={cn('shrink-0 text-[10px]', i === idx ? 'opacity-70' : 'text-mute')}>{it.hint}</span>
+                  <span className={cn('shrink-0 text-[10px]', i === idx ? 'opacity-70' : 'text-mute')}>
+                    {it.hint}
+                  </span>
                 )}
               </button>
             </li>

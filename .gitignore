@@ -1,0 +1,18 @@
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# редакторы / ОС
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# логи и кеши инструментов
+*.log
+npm-debug.log*
+.cache/
+coverage/
+.playwright-cli/

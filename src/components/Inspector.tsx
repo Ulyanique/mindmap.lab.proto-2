@@ -68,9 +68,27 @@ export function Inspector() {
   const link = selLink ? doc.links.find((l) => l.id === selLink) : undefined;
 
   return (
-    <aside className="flex w-64 shrink-0 flex-col overflow-y-auto border-l border-line">
-      <div className="flex h-9 shrink-0 items-center border-b border-line px-3 text-[10px] tracking-[0.16em] text-mute uppercase">
-        {node ? (sel.length > 1 ? `Выбрано: ${sel.length}` : `Узел · уровень ${depthOf(doc, node.id)}`) : link ? 'Связь' : 'Карта'}
+    <aside
+      className={cn(
+        // На узком экране — выезжающая панель поверх холста (см. бэкдроп в App.tsx),
+        // на широком — обычная колонка справа, как раньше.
+        'fixed inset-y-0 right-0 z-40 flex w-72 flex-col overflow-y-auto border-l border-line bg-paper shadow-2xl',
+        'lg:static lg:z-auto lg:w-64 lg:shrink-0 lg:shadow-none',
+      )}
+    >
+      <div className="flex h-9 coarse:h-12 shrink-0 items-center justify-between border-b border-line pr-1 pl-3 text-[10px] tracking-[0.16em] text-mute uppercase [padding-top:env(safe-area-inset-top)]">
+        <span>
+          {node
+            ? sel.length > 1
+              ? `Выбрано: ${sel.length}`
+              : `Узел · уровень ${depthOf(doc, node.id)}`
+            : link
+              ? 'Связь'
+              : 'Карта'}
+        </span>
+        <Btn title="Закрыть" onClick={() => st.setSetting('inspector', false)} className="lg:hidden">
+          <Icon name="x" size={14} />
+        </Btn>
       </div>
 
       {node && (
@@ -125,11 +143,7 @@ export function Inspector() {
           </Section>
 
           <Section label="Форма">
-            <Seg<Shape>
-              value={node.shape ?? 'auto'}
-              options={SHAPES}
-              onChange={(v) => st.setShape(v)}
-            />
+            <Seg<Shape> value={node.shape ?? 'auto'} options={SHAPES} onChange={(v) => st.setShape(v)} />
           </Section>
 
           <Section label="Задача">
@@ -154,7 +168,11 @@ export function Inspector() {
                 <Btn onClick={() => st.addChild()} className="flex-1 border border-line">
                   <Icon name="plus" size={13} /> дочерний
                 </Btn>
-                <Btn onClick={() => st.startLink()} title="Связать с другим узлом" className="border border-line">
+                <Btn
+                  onClick={() => st.startLink()}
+                  title="Связать с другим узлом"
+                  className="border border-line"
+                >
                   <Icon name="link" size={13} />
                 </Btn>
                 <Btn
@@ -254,7 +272,8 @@ export function Inspector() {
                   onClick={() => st.selectLink(l.id)}
                   className="block w-full truncate text-left text-[11px] hover:bg-hover"
                 >
-                  {titleOf({ ...doc, root: l.from })} <span className="text-mute">→</span> {titleOf({ ...doc, root: l.to })}
+                  {titleOf({ ...doc, root: l.from })} <span className="text-mute">→</span>{' '}
+                  {titleOf({ ...doc, root: l.to })}
                 </button>
               </li>
             ))}

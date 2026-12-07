@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
 import { useStore } from '../store';
 import { titleOf } from '../lib/model';
 import { exportAs, pickAndImport } from '../lib/io';
+import { useArmedConfirm } from '../hooks/useArmedConfirm';
 import { cn } from '../utils/cn';
 import { Icon } from './Icon';
 import { Btn } from './ui';
@@ -10,22 +10,28 @@ export function Sidebar() {
   const order = useStore((s) => s.order);
   const docs = useStore((s) => s.docs);
   const activeId = useStore((s) => s.activeId);
-  const { openDoc, newDoc, duplicateDoc, deleteDoc } = useStore.getState();
-  const [confirm, setConfirm] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!confirm) return;
-    const t = setTimeout(() => setConfirm(null), 3000);
-    return () => clearTimeout(t);
-  }, [confirm]);
+  const { openDoc, newDoc, duplicateDoc, deleteDoc, setSetting } = useStore.getState();
+  const { isArmed, arm, disarm } = useArmedConfirm();
 
   return (
-    <aside className="flex w-60 shrink-0 flex-col border-r border-line">
-      <div className="flex h-9 shrink-0 items-center justify-between border-b border-line pr-1 pl-3 text-[10px] tracking-[0.16em] text-mute uppercase">
+    <aside
+      className={cn(
+        // На узком экране — выезжающая панель поверх холста (см. бэкдроп в App.tsx),
+        // на широком — обычная колонка слева, как раньше.
+        'fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-line bg-paper shadow-2xl',
+        'lg:static lg:z-auto lg:w-60 lg:shrink-0 lg:shadow-none',
+      )}
+    >
+      <div className="flex h-9 coarse:h-12 shrink-0 items-center justify-between border-b border-line pr-1 pl-3 text-[10px] tracking-[0.16em] text-mute uppercase [padding-top:env(safe-area-inset-top)]">
         <span>Карты · {order.length}</span>
-        <Btn title="Новая карта (Alt+N)" onClick={newDoc}>
-          <Icon name="plus" size={14} />
-        </Btn>
+        <div className="flex items-center">
+          <Btn title="Новая карта (Alt+N)" onClick={newDoc}>
+            <Icon name="plus" size={14} />
+          </Btn>
+          <Btn title="Закрыть" onClick={() => setSetting('sidebar', false)} className="lg:hidden">
+            <Icon name="x" size={14} />
+          </Btn>
+        </div>
       </div>
 
       <ul className="min-h-0 flex-1 overflow-y-auto">
@@ -51,14 +57,14 @@ export function Sidebar() {
               <div
                 className={cn(
                   'absolute top-1.5 right-1 items-center bg-hover',
-                  confirm === id ? 'flex' : 'hidden group-focus-within:flex group-hover:flex',
+                  isArmed(id) ? 'flex' : 'hidden group-focus-within:flex group-hover:flex',
                 )}
               >
-                {confirm === id ? (
+                {isArmed(id) ? (
                   <button
                     type="button"
                     onClick={() => {
-                      setConfirm(null);
+                      disarm();
                       deleteDoc(id);
                     }}
                     className="h-6 bg-ink px-2 text-[10px] text-paper"
@@ -67,10 +73,18 @@ export function Sidebar() {
                   </button>
                 ) : (
                   <>
-                    <Btn title="Дублировать" onClick={() => duplicateDoc(id)} className="h-6 min-w-6">
+                    <Btn
+                      title="Дублировать"
+                      onClick={() => duplicateDoc(id)}
+                      className="h-6 min-w-6 coarse:h-10 coarse:min-w-10"
+                    >
                       <Icon name="copy" size={13} />
                     </Btn>
-                    <Btn title="Удалить" onClick={() => setConfirm(id)} className="h-6 min-w-6">
+                    <Btn
+                      title="Удалить"
+                      onClick={() => arm(id)}
+                      className="h-6 min-w-6 coarse:h-10 coarse:min-w-10"
+                    >
                       <Icon name="trash" size={13} />
                     </Btn>
                   </>

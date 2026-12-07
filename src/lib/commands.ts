@@ -1,15 +1,7 @@
 import { useStore } from '../store';
 import { PALETTE } from './theme';
 import { ALT, MOD } from './view';
-import {
-  centerOnFocus,
-  copyAs,
-  copyText,
-  exportAs,
-  fitToScreen,
-  pickAndImport,
-  zoomTo100,
-} from './io';
+import { centerOnFocus, copyAs, copyText, exportAs, fitToScreen, pickAndImport, zoomTo100 } from './io';
 import { titleOf, type Shape } from './model';
 
 export interface Command {
@@ -43,20 +35,35 @@ export function getCommands(): Command[] {
   add('Узел', 'Задача: переключить состояние', () => s.cycleTask(), `${MOD}+Enter`);
   add('Узел', 'Создать связь с другим узлом', () => s.startLink(), `${MOD}+L`);
   add('Узел', 'Выделить всё', () => s.selectAll(), `${MOD}+A`);
-  add('Узел', 'Копировать', () => {
-    const t = s.copySel();
-    if (t) void copyText(t, 'Скопировано');
-  }, `${MOD}+C`);
-  add('Узел', 'Вырезать', () => {
-    const t = s.cutSel();
-    if (t) void copyText(t, 'Вырезано');
-  }, `${MOD}+X`);
-  add('Узел', 'Вставить', () => {
-    navigator.clipboard
-      ?.readText()
-      .then((t) => s.paste(t))
-      .catch(() => s.notify(`Используйте ${MOD}+V`));
-  }, `${MOD}+V`);
+  add(
+    'Узел',
+    'Копировать',
+    () => {
+      const t = s.copySel();
+      if (t) void copyText(t, 'Скопировано');
+    },
+    `${MOD}+C`,
+  );
+  add(
+    'Узел',
+    'Вырезать',
+    () => {
+      const t = s.cutSel();
+      if (t) void copyText(t, 'Вырезано');
+    },
+    `${MOD}+X`,
+  );
+  add(
+    'Узел',
+    'Вставить',
+    () => {
+      navigator.clipboard
+        ?.readText()
+        .then((t) => s.paste(t))
+        .catch(() => s.notify(`Используйте ${MOD}+V`));
+    },
+    `${MOD}+V`,
+  );
 
   // Оформление
   add('Оформление', 'Цвет: по умолчанию', () => s.setColor(undefined));
@@ -78,6 +85,12 @@ export function getCommands(): Command[] {
   add('Вид', 'Приблизить', () => s.zoomBy(1.25), `${MOD}+=`);
   add('Вид', 'Отдалить', () => s.zoomBy(0.8), `${MOD}+−`);
   add('Вид', 'Центрировать на выбранном узле', centerOnFocus);
+  add(
+    'Вид',
+    s.branchFocus ? 'Фокус-режим: выключить' : 'Фокус-режим: показать только эту ветку',
+    () => (s.branchFocus ? s.exitBranchFocus() : s.enterBranchFocus()),
+    `${ALT}+F`,
+  );
   add('Вид', 'Показать до уровня 1', () => s.setExpandDepth(1));
   add('Вид', 'Показать до уровня 2', () => s.setExpandDepth(2));
   add('Вид', 'Показать до уровня 3', () => s.setExpandDepth(3));
@@ -89,21 +102,37 @@ export function getCommands(): Command[] {
   add('Вид', 'Линии: ломаные', () => set('edge', 'elbow'));
   add('Вид', 'Линии: прямые', () => set('edge', 'straight'));
   add('Вид', `Сетка: ${s.settings.grid ? 'скрыть' : 'показать'}`, () => set('grid', !s.settings.grid));
-  add('Вид', `Миникарта: ${s.settings.minimap ? 'скрыть' : 'показать'}`, () => set('minimap', !s.settings.minimap), `${ALT}+3`);
+  add(
+    'Вид',
+    `Миникарта: ${s.settings.minimap ? 'скрыть' : 'показать'}`,
+    () => set('minimap', !s.settings.minimap),
+    `${ALT}+3`,
+  );
   add('Вид', `Колесо мыши: ${s.settings.wheel === 'zoom' ? 'прокрутка' : 'масштаб'}`, () =>
     set('wheel', s.settings.wheel === 'zoom' ? 'pan' : 'zoom'),
   );
   add('Вид', `Тема: ${s.settings.theme === 'dark' ? 'светлая' : 'тёмная'}`, () =>
     set('theme', s.settings.theme === 'dark' ? 'light' : 'dark'),
   );
-  add('Вид', `Панель карт: ${s.settings.sidebar ? 'скрыть' : 'показать'}`, () => set('sidebar', !s.settings.sidebar), `${ALT}+1`);
-  add('Вид', `Инспектор: ${s.settings.inspector ? 'скрыть' : 'показать'}`, () => set('inspector', !s.settings.inspector), `${ALT}+2`);
+  add(
+    'Вид',
+    `Панель карт: ${s.settings.sidebar ? 'скрыть' : 'показать'}`,
+    () => set('sidebar', !s.settings.sidebar),
+    `${ALT}+1`,
+  );
+  add(
+    'Вид',
+    `Инспектор: ${s.settings.inspector ? 'скрыть' : 'показать'}`,
+    () => set('inspector', !s.settings.inspector),
+    `${ALT}+2`,
+  );
 
   // Карта
   add('Карта', 'Новая карта', () => s.newDoc(), `${ALT}+N`);
   add('Карта', 'Дублировать карту', () => s.duplicateDoc(s.activeId));
   add('Карта', 'Удалить карту…', () => {
-    if (window.confirm(`Удалить карту «${titleOf(doc)}»?`)) s.deleteDoc(s.activeId);
+    const id = s.activeId;
+    s.requestConfirm(`Удалить карту «${titleOf(doc)}»?`, () => s.deleteDoc(id));
   });
   add('Карта', 'Импортировать файл…', pickAndImport);
   add('Карта', 'Экспорт: PNG', () => void exportAs('png'));

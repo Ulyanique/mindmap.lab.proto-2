@@ -100,6 +100,18 @@ export function isInside(doc: Doc, ancestor: string, id: string): boolean {
   return false;
 }
 
+/**
+ * Узлы, которые остаются «в фокусе» для режима «показать только эту ветку»:
+ * сам узел, все его предки (чтобы путь от корня был виден) и все потомки.
+ * Всё остальное вызывающий код должен затемнить, не меняя структуру дерева
+ * и не трогая раскладку — набор used только для визуальной непрозрачности.
+ */
+export function focusBranch(doc: Doc, id: string): Set<string> {
+  const out = new Set(pathTo(doc, id));
+  for (const d of descendants(doc, id)) out.add(d);
+  return out;
+}
+
 export function topLevel(doc: Doc, ids: string[]): string[] {
   const set = new Set(ids);
   return ids.filter((id) => {
@@ -249,7 +261,9 @@ export function setDepth(doc: Doc, n: number): Doc {
 }
 
 export function expandPath(doc: Doc, id: string): Doc {
-  const anc = pathTo(doc, id).slice(0, -1).filter((a) => doc.nodes[a].collapsed);
+  const anc = pathTo(doc, id)
+    .slice(0, -1)
+    .filter((a) => doc.nodes[a].collapsed);
   return anc.length ? patchNodes(doc, anc, { collapsed: false }) : doc;
 }
 
@@ -293,7 +307,13 @@ export function docFromTrees(trees: Tree[], fallbackTitle = 'Импорт'): Doc
   let out = d;
   if (trees.length === 1) {
     const t = trees[0];
-    out = patchNodes(out, [d.root], { text: t.text, note: t.note, color: t.color, shape: t.shape, task: t.task });
+    out = patchNodes(out, [d.root], {
+      text: t.text,
+      note: t.note,
+      color: t.color,
+      shape: t.shape,
+      task: t.task,
+    });
     for (const c of t.children) out = insertTree(out, d.root, c).doc;
   } else {
     for (const t of trees) out = insertTree(out, d.root, t).doc;
@@ -303,26 +323,36 @@ export function docFromTrees(trees: Tree[], fallbackTitle = 'Импорт'): Doc
 
 /* ---------- валидация импортируемых данных ---------- */
 
+export const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
 const SHAPES: Shape[] = ['auto', 'none', 'line', 'box', 'fill'];
 const LAYOUTS: LayoutMode[] = ['right', 'both', 'down'];
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function sanitizeDoc(raw: any): Doc | null {
-  if (!raw || typeof raw !== 'object' || !raw.nodes || typeof raw.nodes !== 'object') return null;
-  const src = raw.nodes as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-  const rootId: string | undefined =
-    typeof raw.root === 'string' && src[raw.root]
+/**
+ * Приводит произвольный объект (импорт файла, localStorage, буфер) к валидной карте.
+ * Узлы вне графа потомков корня и циклы отбрасываются, поэтому на вход можно подавать
+ * недоверенные данные любого размера и формы.
+ */
+export function sanitizeDoc(raw: unknown): Doc | null {
+  if (!isRecord(raw) || !isRecord(raw.nodes)) return null;
+  const src = raw.nodes;
+  const rootId =
+    typeof raw.root === 'string' && isRecord(src[raw.root])
       ? raw.root
-      : Object.keys(src).find((k) => src[k] && !src[k].parent);
+      : Object.keys(src).find((k) => isRecord(src[k]) && src[k].parent == null);
   if (!rootId) return null;
+
   const nodes: Record<string, MNode> = {};
   const visit = (id: string, parent: string | null): boolean => {
     const s = src[id];
-    if (nodes[id] || !s || typeof s !== 'object') return false;
+    // `nodes[id]` защищает от циклов и повторного входа
+    if (nodes[id] || !isRecord(s)) return false;
     const n: MNode = { id, parent, children: [], text: typeof s.text === 'string' ? s.text : '' };
     if (typeof s.note === 'string' && s.note) n.note = s.note;
     if (typeof s.color === 'string' && s.color) n.color = s.color;
-    if (SHAPES.includes(s.shape) && s.shape !== 'auto') n.shape = s.shape;
+    if (typeof s.shape === 'string' && SHAPES.includes(s.shape as Shape) && s.shape !== 'auto')
+      n.shape = s.shape as Shape;
     if (s.collapsed === true) n.collapsed = true;
     if (s.task === 'todo' || s.task === 'done') n.task = s.task;
     nodes[id] = n;
@@ -332,16 +362,26 @@ export function sanitizeDoc(raw: any): Doc | null {
     return true;
   };
   visit(rootId, null);
+
   const links: Link[] = (Array.isArray(raw.links) ? raw.links : [])
-    .filter((l: any) => l && nodes[l.from] && nodes[l.to] && l.from !== l.to) // eslint-disable-line @typescript-eslint/no-explicit-any
-    .map((l: any) => ({ id: typeof l.id === 'string' ? l.id : uid(), from: l.from, to: l.to })); // eslint-disable-line @typescript-eslint/no-explicit-any
+    .filter((l): l is Record<string, unknown> => isRecord(l) && typeof l.from === 'string' && !!nodes[l.from])
+    .filter((l) => typeof l.to === 'string' && !!nodes[l.to] && l.from !== l.to)
+    .map((l) => ({
+      id: typeof l.id === 'string' ? l.id : uid(),
+      from: l.from as string,
+      to: l.to as string,
+    }));
+
   const now = Date.now();
   return {
     id: typeof raw.id === 'string' && raw.id ? raw.id : uid(),
     root: rootId,
     nodes,
     links,
-    layout: LAYOUTS.includes(raw.layout) ? raw.layout : 'both',
+    layout:
+      typeof raw.layout === 'string' && LAYOUTS.includes(raw.layout as LayoutMode)
+        ? (raw.layout as LayoutMode)
+        : 'both',
     created: typeof raw.created === 'number' ? raw.created : now,
     updated: typeof raw.updated === 'number' ? raw.updated : now,
   };

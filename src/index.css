@@ -1,6 +1,9 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 @custom-variant dark (&:where(.dark, .dark *));
+/* Сенсорный ввод (палец, стилус) — не экран по ширине, а конкретно точность указателя.
+   Ноутбук с тачскрином получит обычные размеры мышью и крупные пальцем, как и должно быть. */
+@custom-variant coarse (@media (pointer: coarse));
 
 :root {
   --paper: #ffffff;
@@ -40,7 +43,7 @@
     overflow: hidden;
     background: var(--paper);
     color: var(--ink);
-    font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, 'Liberation Mono', monospace;
     font-size: 12px;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
@@ -74,6 +77,13 @@
     scrollbar-width: thin;
     scrollbar-color: var(--line) transparent;
   }
+}
+
+/* узел — теперь настоящая tabIndex-цель (roving tabindex, см. lib/a11y.ts);
+   свой индикатор выделения уже рисует Canvas.tsx поверх (сплошная/пунктирная
+   рамка), стандартный синий аутлайн браузера поверх него был бы лишним. */
+.nd:focus {
+  outline: none;
 }
 
 /* переключатель сворачивания на узлах */

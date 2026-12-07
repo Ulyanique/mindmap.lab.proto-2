@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { cancelFly, useStore } from '../store';
-import { type Doc, descendants, topLevel } from '../lib/model';
+import { type Doc, descendants, focusBranch, topLevel } from '../lib/model';
 import { type Drop, type Layout, type Pt, dropTarget, linkGeom } from '../lib/layout';
-import { HOME, type View, fitView, zoomAt } from '../lib/view';
+import { HOME, MOD, type View, fitView, zoomAt } from '../lib/view';
 import { FONT_NODE, THEMES } from '../lib/theme';
+import { detectSwipe } from '../lib/gestures';
+import { rovingNodeId, shouldSyncTreeFocus } from '../lib/a11y';
 import { MapGraphic, NodeShape } from './MapGraphic';
 
 interface Props {
@@ -18,6 +20,8 @@ type Drag =
       id: string;
       sx: number;
       sy: number;
+      t0: number;
+      pointerType: string;
       moved: boolean;
       ids: string[];
       exclude: Set<string>;
@@ -56,10 +60,23 @@ export function Canvas({ doc, layout }: Props) {
   const editing = useStore((s) => s.editing);
   const linkFrom = useStore((s) => s.linkFrom);
   const settings = useStore((s) => s.settings);
+  const branchFocus = useStore((s) => s.branchFocus);
+  const palette = useStore((s) => s.palette);
+  const help = useStore((s) => s.help);
+  const confirm = useStore((s) => s.confirm);
+  const contextMenu = useStore((s) => s.contextMenu);
   const th = THEMES[settings.theme];
+  const branchSet = branchFocus && doc.nodes[branchFocus] ? focusBranch(doc, branchFocus) : null;
 
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<{ d: number; cx: number; cy: number } | null>(null);
+  const longPress = useRef<{ timer: number; el: Element; x: number; y: number } | null>(null);
+  const clearLongPress = () => {
+    if (longPress.current) {
+      window.clearTimeout(longPress.current.timer);
+      longPress.current = null;
+    }
+  };
 
   const [dv, setDv] = useState<DragVis | null>(null);
   const [mq, setMq] = useState<{ x1: number; y1: number; x2: number; y2: number } | null>(null);
@@ -131,9 +148,41 @@ export function Canvas({ doc, layout }: Props) {
     else ta.setSelectionRange(ta.value.length, ta.value.length);
   }, [editing?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /**
+   * ---------- реальный DOM-фокус на «текущем» узле дерева (roving tabindex) ----------
+   * Как у нативного `<ul role="tree">`: ровно один `treeitem` имеет
+   * `tabIndex=0` (см. `MapGraphic`/`rovingNodeId`), и при навигации стрелками
+   * или клике по узлу (оба меняют `store.focus`), либо при выходе из
+   * редактора/диалога (`shouldSyncTreeFocus` становится снова `true`) мы
+   * переносим туда реальный фокус браузера — иначе скринридер не объявляет
+   * переход между узлами, он лишь видит `aria-selected`, не связанный с
+   * фокусом (см. ROADMAP). Не трогаем фокус на первом рендере (иначе
+   * загрузка страницы сама уводила бы фокус с начала документа в карту без
+   * действия пользователя).
+   *
+   * `syncKey` сравнивается с предыдущим значением вместо флага «первый ли
+   * это вызов» — эффект с такими же зависимостями на монтировании в dev-React
+   * (`<StrictMode>`) вызывается дважды (mount → cleanup → mount), и флаг,
+   * выставленный первым вызовом, не сбросился бы ко второму; сравнение же
+   * значений идемпотентно при повторном вызове с теми же входами.
+   */
+  const gateOpen = shouldSyncTreeFocus({ editing, palette, help, confirm, contextMenu });
+  const syncKey = `${focus ?? ''}|${gateOpen}`;
+  const prevSyncKey = useRef(syncKey);
+  useEffect(() => {
+    if (syncKey === prevSyncKey.current) return;
+    prevSyncKey.current = syncKey;
+    if (!focus || !gateOpen) return;
+    const id = rovingNodeId(focus, doc.root);
+    const el = wrap.current?.querySelector<SVGGElement>(`[data-node="${CSS.escape(id)}"]`);
+    if (el && document.activeElement !== el) el.focus({ preventScroll: true });
+  }, [syncKey, focus, gateOpen, doc.root]);
+
   useEffect(() => {
     if (!linkFrom) setPtr(null);
   }, [linkFrom]);
+
+  useEffect(() => clearLongPress, []);
 
   /* ---------- указатель ---------- */
   const toLocal = (e: { clientX: number; clientY: number }) => {
@@ -144,15 +193,43 @@ export function Canvas({ doc, layout }: Props) {
     return { sx, sy, x: (sx - v.x) / v.k, y: (sy - v.y) / v.k };
   };
 
+  /**
+   * Открывает контекстное меню: по узлу/связи под `el` либо по пустому холсту.
+   * Выбор узла/связи, на которые открыли меню, синхронизирует само построение
+   * пунктов меню (см. lib/contextMenu.ts) — здесь только определяем цель.
+   */
+  const openContextMenuAt = (el: Element, x: number, y: number) => {
+    const st = useStore.getState();
+    const nd = el.closest('[data-node]');
+    const lk = el.closest('[data-link]');
+    if (nd) {
+      st.openContextMenu(x, y, { kind: 'node', id: nd.getAttribute('data-node')! });
+    } else if (lk) {
+      st.openContextMenu(x, y, { kind: 'link', id: lk.getAttribute('data-link')! });
+    } else {
+      st.select([]);
+      st.openContextMenu(x, y, { kind: 'canvas' });
+    }
+  };
+
+  const onContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).tagName === 'TEXTAREA') return;
+    e.preventDefault();
+    clearLongPress();
+    openContextMenuAt(e.target as Element, e.clientX, e.clientY);
+  };
+
   const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button > 1) return;
     if ((e.target as HTMLElement).tagName === 'TEXTAREA') return;
+    if (useStore.getState().contextMenu) useStore.getState().closeContextMenu();
     const st = useStore.getState();
     if (e.pointerType !== 'mouse') {
       const lp = toLocal(e);
       pointers.current.set(e.pointerId, { x: lp.sx, y: lp.sy });
       if (pointers.current.size === 2) {
         // два пальца — масштабирование щипком
+        clearLongPress();
         drag.current = null;
         setDv(null);
         setMq(null);
@@ -164,6 +241,31 @@ export function Canvas({ doc, layout }: Props) {
         return;
       }
       if (pointers.current.size > 2) return;
+      if (pointers.current.size === 1) {
+        // долгое нажатие одним пальцем — контекстное меню (аналог правого клика)
+        const startEl = e.target as Element;
+        const cx = e.clientX;
+        const cy = e.clientY;
+        const pid = e.pointerId;
+        longPress.current = {
+          el: startEl,
+          x: cx,
+          y: cy,
+          timer: window.setTimeout(() => {
+            longPress.current = null;
+            drag.current = null;
+            setDv(null);
+            setMq(null);
+            setPanning(false);
+            try {
+              wrap.current?.releasePointerCapture(pid);
+            } catch {
+              /* ignore */
+            }
+            openContextMenuAt(startEl, cx, cy);
+          }, 550),
+        };
+      }
     }
     // снимаем фокус с полей (инспектор и т. п.); открытый редактор узла применится через onBlur
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -221,7 +323,19 @@ export function Canvas({ doc, layout }: Props) {
       const ids = topLevel(doc, cur).filter((i) => i !== doc.root);
       if (!ids.length) return;
       const exclude = new Set(ids.flatMap((i) => descendants(doc, i)));
-      start({ kind: 'node', id, sx: p.sx, sy: p.sy, moved: false, ids, exclude, additive, wasSel });
+      start({
+        kind: 'node',
+        id,
+        sx: p.sx,
+        sy: p.sy,
+        t0: Date.now(),
+        pointerType: e.pointerType,
+        moved: false,
+        ids,
+        exclude,
+        additive,
+        wasSel,
+      });
       return;
     }
     const lk = el.closest('[data-link]');
@@ -240,6 +354,12 @@ export function Canvas({ doc, layout }: Props) {
 
   const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const st = useStore.getState();
+    if (
+      longPress.current &&
+      Math.hypot(e.clientX - longPress.current.x, e.clientY - longPress.current.y) > 10
+    ) {
+      clearLongPress();
+    }
     if (pointers.current.has(e.pointerId)) {
       const lp = toLocal(e);
       pointers.current.set(e.pointerId, { x: lp.sx, y: lp.sy });
@@ -292,6 +412,7 @@ export function Canvas({ doc, layout }: Props) {
   };
 
   const finish = (e: React.PointerEvent<HTMLDivElement>, cancelled: boolean) => {
+    clearLongPress();
     const wasPinch = pinch.current !== null;
     pointers.current.delete(e.pointerId);
     if (pointers.current.size < 2) pinch.current = null;
@@ -312,13 +433,28 @@ export function Canvas({ doc, layout }: Props) {
     if (!d || cancelled) return;
     const st = useStore.getState();
     if (d.kind === 'pan') {
-      if (!d.moved) st.select([]);
+      if (!d.moved) {
+        st.select([]);
+        if (st.branchFocus) st.exitBranchFocus();
+      }
     } else if (d.kind === 'node') {
       if (d.moved) {
         const p = toLocal(e);
         const { doc: dd, layout: ll } = latest.current;
         const drop = dropTarget(ll, dd, p.x, p.y, d.exclude);
         if (drop) st.dropNodes(d.ids, drop);
+        else if (d.pointerType !== 'mouse') {
+          // Перетаскивание пальцем, не попавшее на точку сброса — проверяем,
+          // не был ли это свайп (быстрый «флик»), а не неточная попытка
+          // перенести ветку. См. lib/gestures.ts про выбор порогов.
+          const dir = detectSwipe({ dx: p.sx - d.sx, dy: p.sy - d.sy, durationMs: Date.now() - d.t0 });
+          if (dir === 'left') {
+            st.deleteSel();
+            st.notify(`Удалено свайпом · ${MOD}+Z — отменить`);
+          } else if (dir === 'right') {
+            st.toggleCollapse();
+          }
+        }
       } else if (!d.additive && d.wasSel && st.sel.length > 1) st.select([d.id]);
     }
   };
@@ -377,6 +513,9 @@ export function Canvas({ doc, layout }: Props) {
     <div
       ref={wrap}
       tabIndex={-1}
+      role="application"
+      aria-roledescription="карта разума"
+      aria-label="Холст карты разума"
       className={`absolute inset-0 touch-none overflow-hidden outline-none select-none ${
         panning ? 'cursor-grabbing' : linkFrom ? 'cursor-crosshair' : 'cursor-default'
       }`}
@@ -393,10 +532,19 @@ export function Canvas({ doc, layout }: Props) {
       onPointerMove={onMove}
       onPointerUp={(e) => finish(e, false)}
       onPointerCancel={(e) => finish(e, true)}
+      onContextMenu={onContextMenu}
     >
       <svg className="absolute inset-0 h-full w-full">
         <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
-          <MapGraphic doc={doc} layout={layout} theme={settings.theme} edge={settings.edge} />
+          <MapGraphic
+            doc={doc}
+            layout={layout}
+            theme={settings.theme}
+            edge={settings.edge}
+            sel={sel}
+            focusId={focus}
+            branchFocus={branchSet}
+          />
 
           {dv &&
             dv.ids.map((id) => {

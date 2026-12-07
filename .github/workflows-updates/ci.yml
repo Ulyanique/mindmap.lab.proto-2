@@ -1,0 +1,35 @@
+# Заготовка CI, лежащая вне .github/workflows/: токен, которым пушится эта ветка,
+# не имеет права `workflows`, поэтому GitHub отклоняет пуш файлов именно в
+# .github/workflows/*.yml. Здесь, в .github/workflows-updates/, файл спокойно
+# коммитится и обновляется вместе с остальным кодом — но GitHub его не запускает,
+# пока кто-то вручную не скопирует (или не сделает symlink/перенос) в
+# .github/workflows/ci.yml с правами на репозиторий:
+#
+#   mkdir -p .github/workflows
+#   cp .github/workflows-updates/ci.yml .github/workflows/ci.yml
+#   git add .github/workflows/ci.yml && git commit -m "ci: включить workflow" && git push
+#
+# При последующих изменениях этого файла в этой ветке повторяйте перенос вручную.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx eslint .
+      - run: npx prettier --check .
+      - run: npx vitest run
+      - run: npx vite build

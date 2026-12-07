@@ -2,7 +2,15 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MapGraphic } from '../components/MapGraphic';
 import { useStore } from '../store';
 import { type Doc, docFromTrees, sanitizeDoc, titleOf } from './model';
-import { type EdgeStyle, type Layout, computeLayout } from './layout';
+import {
+  type EdgeStyle,
+  type Layout,
+  WORKER_WARM_THRESHOLD,
+  collectGeomInputs,
+  computeLayout,
+  sharedLayoutCache,
+} from './layout';
+import { warmLayoutCacheAsync } from './layoutWorkerClient';
 import { toMarkdown, toOpml, toOutline, parseOpml, parseOutline } from './formats';
 import { THEMES, type ThemeName } from './theme';
 import { FONT_NODE } from './theme';
@@ -78,7 +86,11 @@ export async function exportAs(kind: ExportKind) {
   try {
     switch (kind) {
       case 'json':
-        download(`${name}.mindmap.json`, JSON.stringify({ app: 'mindmap', version: 1, docs: [doc] }, null, 2), 'application/json');
+        download(
+          `${name}.mindmap.json`,
+          JSON.stringify({ app: 'mindmap', version: 1, docs: [doc] }, null, 2),
+          'application/json',
+        );
         break;
       case 'json-all':
         download(
@@ -98,6 +110,13 @@ export async function exportAs(kind: ExportKind) {
         break;
       case 'svg':
       case 'png': {
+        // Без этого первый экспорт сразу после загрузки страницы иногда
+        // измеряет текст ещё не готовым шрифтом (canvas `measureText` в
+        // `computeLayout`, см. `lib/layout.ts`), а рисует (растеризация PNG
+        // через <img>, нативный текст в SVG) уже загруженным — ширины узлов
+        // «прыгают» между измерением и отрисовкой. `document.fonts` нет в
+        // jsdom/старых браузерах — опциональный доступ, тогда просто не ждём.
+        await document.fonts?.ready;
         const { svg, W, H } = buildSvg(doc, computeLayout(doc), s.settings.theme, s.settings.edge);
         if (kind === 'svg') download(`${name}.svg`, svg, 'image/svg+xml;charset=utf-8');
         else download(`${name}.png`, await svgToPng(svg, W, H));
@@ -130,21 +149,40 @@ export async function copyText(text: string, message = 'Скопировано')
 export function copyAs(kind: 'txt' | 'md') {
   const s = useStore.getState();
   const doc = s.docs[s.activeId];
-  void copyText(kind === 'md' ? toMarkdown(doc) : toOutline(doc, [doc.root]), kind === 'md' ? 'Markdown скопирован' : 'Текст скопирован');
+  void copyText(
+    kind === 'md' ? toMarkdown(doc) : toOutline(doc, [doc.root]),
+    kind === 'md' ? 'Markdown скопирован' : 'Текст скопирован',
+  );
 }
 
 /* ---------- импорт ---------- */
 
+/** Предел размера импортируемого файла: защита от случайного «битого» выбора. */
+const MAX_IMPORT_BYTES = 20 * 1024 * 1024;
+
 export async function readImport(file: File): Promise<Doc[]> {
+  if (file.size > MAX_IMPORT_BYTES) throw new Error('файл больше 20 МБ');
   const text = await file.text();
   const name = file.name.toLowerCase();
   const base = file.name.replace(/\.[^.]+$/, '') || 'Импорт';
   const head = text.trim();
   if (!head) throw new Error('файл пуст');
   if (name.endsWith('.json') || head.startsWith('{') || head.startsWith('[')) {
-    const data = JSON.parse(text);
-    const raws = Array.isArray(data) ? data : Array.isArray(data?.docs) ? data.docs : data?.doc ? [data.doc] : [data];
-    const docs = raws.map(sanitizeDoc).filter(Boolean) as Doc[];
+    let data: unknown;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      throw new Error('некорректный JSON');
+    }
+    const bag = data as { docs?: unknown; doc?: unknown } | null;
+    const raws: unknown[] = Array.isArray(data)
+      ? data
+      : Array.isArray(bag?.docs)
+        ? bag.docs
+        : bag?.doc
+          ? [bag.doc]
+          : [data];
+    const docs = raws.map(sanitizeDoc).filter((d): d is Doc => d !== null);
     if (!docs.length) throw new Error('в файле нет карт');
     return docs;
   }
@@ -160,7 +198,18 @@ export async function readImport(file: File): Promise<Doc[]> {
 
 export async function importFile(file: File) {
   try {
-    useStore.getState().importDocs(await readImport(file));
+    const docs = await readImport(file);
+    // Большие карты (импорт тысяч узлов разом) иначе заставили бы
+    // computeLayout на главном потоке измерить текст каждого нового узла
+    // синхронно и подряд — заметная заморозка интерфейса именно в момент
+    // появления карты. Прогреваем LayoutCache заранее через layout.worker.ts,
+    // пока карты ещё нет в сторе: когда App.tsx впервые вызовет computeLayout
+    // для неё, измерять будет почти нечего (см. WORKER_WARM_THRESHOLD).
+    const total = docs.reduce((n, d) => n + Object.keys(d.nodes).length, 0);
+    if (total > WORKER_WARM_THRESHOLD) {
+      await warmLayoutCacheAsync(docs.flatMap(collectGeomInputs), sharedLayoutCache);
+    }
+    useStore.getState().importDocs(docs);
   } catch (e) {
     useStore.getState().notify('Ошибка импорта: ' + (e as Error).message);
   }
@@ -197,5 +246,9 @@ export function centerOnFocus() {
   const b = computeLayout(s.docs[s.activeId]).boxes[s.focus];
   if (!b) return;
   const v = s.views[s.activeId] ?? HOME;
-  s.flyTo({ k: v.k, x: s.viewport.w / 2 - (b.x + b.w / 2) * v.k, y: s.viewport.h / 2 - (b.y + b.h / 2) * v.k });
+  s.flyTo({
+    k: v.k,
+    x: s.viewport.w / 2 - (b.x + b.w / 2) * v.k,
+    y: s.viewport.h / 2 - (b.y + b.h / 2) * v.k,
+  });
 }

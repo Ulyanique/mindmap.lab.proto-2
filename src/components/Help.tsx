@@ -1,5 +1,7 @@
+import { useRef } from 'react';
 import { useStore } from '../store';
 import { ALT, MOD } from '../lib/view';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 import { Icon } from './Icon';
 import { Kbd } from './ui';
 
@@ -36,12 +38,14 @@ const SECTIONS: { title: string; rows: [string, string[]][] }[] = [
       ['К корневому узлу', ['Home']],
       ['Выделить всё', [`${MOD}+A`]],
       ['Свернуть / развернуть', ['Space']],
+      ['Снять выделение, затем выйти из карты в интерфейс', ['Esc', 'Esc']],
     ],
   },
   {
     title: 'Структура',
     rows: [
       ['Перенести ветку', ['тащить на узел']],
+      ['Свайп по узлу (сенсорный экран)', ['← удалить', '→ свернуть']],
       ['Порядок среди соседних', [`${ALT}+↑`, `${ALT}+↓`]],
       ['Повысить / понизить уровень', [`${ALT}+←`, `${ALT}+→`]],
       ['Копировать / вырезать / вставить', [`${MOD}+C`, `${MOD}+X`, `${MOD}+V`]],
@@ -58,13 +62,15 @@ const SECTIONS: { title: string; rows: [string, string[]][] }[] = [
       ['Панель карт', [`${ALT}+1`]],
       ['Инспектор', [`${ALT}+2`]],
       ['Миникарта', [`${ALT}+3`]],
+      ['Фокус-режим: показать только ветку', [`${ALT}+F`]],
+      ['Выйти из фокус-режима', ['Esc', 'клик по холсту']],
     ],
   },
   {
     title: 'Общее',
     rows: [
       ['Все команды', [`${MOD}+K`]],
-      ['Поиск по узлам', [`${MOD}+F`]],
+      ['Поиск по узлам (по всем картам)', [`${MOD}+F`]],
       ['Отменить / повторить', [`${MOD}+Z`, `${MOD}+Shift+Z`]],
       ['Новая карта', [`${ALT}+N`]],
       ['Справка', ['?', 'F1']],
@@ -74,15 +80,26 @@ const SECTIONS: { title: string; rows: [string, string[]][] }[] = [
 
 export function Help() {
   const close = () => useStore.getState().setHelp(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(panelRef, true);
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-paper/70 p-3" onMouseDown={close}>
       <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Горячие клавиши"
         className="flex max-h-full w-[860px] max-w-full flex-col border border-ink bg-paper"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex h-10 shrink-0 items-center justify-between border-b border-line pl-4">
           <span className="text-[10px] tracking-[0.2em] uppercase">Горячие клавиши</span>
-          <button type="button" onClick={close} title="Закрыть (Esc)" className="flex h-10 w-10 items-center justify-center hover:bg-hover">
+          <button
+            type="button"
+            onClick={close}
+            title="Закрыть (Esc)"
+            className="flex h-10 w-10 items-center justify-center hover:bg-hover"
+          >
             <Icon name="x" size={14} />
           </button>
         </div>

@@ -37,16 +37,40 @@ export interface Layout {
 
 /* ---------- измерение текста ---------- */
 
-let ctx: CanvasRenderingContext2D | null = null;
+/** Минимум общего между `CanvasRenderingContext2D` и его оконным и воркерным
+ *  (`OffscreenCanvas`) вариантами — ровно то, что нужно `textWidth`. Позволяет
+ *  запускать этот модуль как на главном потоке, так и в `layout.worker.ts`
+ *  (см. его комментарий о том, зачем вообще нужен воркер). */
+interface TextMeasurer {
+  font: string;
+  measureText(text: string): { width: number };
+}
+
+let ctx: TextMeasurer | null = null;
 const cache = new Map<string, number>();
+
+function getMeasurer(): TextMeasurer {
+  if (ctx) return ctx;
+  // Главный поток: обычный canvas. В воркере `document` не существует —
+  // используем `OffscreenCanvas`, который умеет измерять текст точно так же,
+  // не имея доступа к DOM (в этом проекте шрифты не грузятся через
+  // `@font-face`/Google Fonts, значит системный стек шрифтов разрешается
+  // одинаково что в окне, что в воркере — см. AGENTS.md).
+  if (typeof document !== 'undefined') {
+    ctx = document.createElement('canvas').getContext('2d') as TextMeasurer;
+  } else {
+    ctx = new OffscreenCanvas(16, 16).getContext('2d') as unknown as TextMeasurer;
+  }
+  return ctx;
+}
 
 function textWidth(text: string, font: string): number {
   const key = font + '|' + text;
   let w = cache.get(key);
   if (w === undefined) {
-    if (!ctx) ctx = document.createElement('canvas').getContext('2d')!;
-    ctx.font = font;
-    w = ctx.measureText(text).width;
+    const m = getMeasurer();
+    m.font = font;
+    w = m.measureText(text).width;
     if (cache.size > 30000) cache.clear();
     cache.set(key, w);
   }
@@ -99,7 +123,97 @@ const MAX_TEXT_W = 280;
 const CHECK_W = 20;
 const NOTE_W = 18;
 
-export function computeLayout(doc: Doc, editId?: string, editText?: string): Layout {
+/**
+ * Перенос и измерение текста — самая дорогая часть раскладки на больших картах
+ * (сотни/тысячи узлов). Пока пользователь печатает в одном узле, computeLayout
+ * вызывается на каждое нажатие клавиши, но текст меняется только у одного узла —
+ * у остальных геометрия (переносы строк, ширина, высота) гарантированно та же.
+ * LayoutCache хранит её по id узла и переиспользует, если «отпечаток» входных
+ * данных (глубина/текст/наличие задачи и заметки) не изменился, избавляя от
+ * повторного wrapText для всех остальных узлов. Это чистая оптимизация:
+ * результат раскладки идентичен версии без кеша.
+ */
+export interface GeomEntry {
+  key: string;
+  lines: string[];
+  w: number;
+  h: number;
+  lh: number;
+  tx: number;
+  empty: boolean;
+}
+export type LayoutCache = Map<string, GeomEntry>;
+
+/** Минимальные данные одного узла, нужные `measureNodeGeom` — без привязки
+ *  к `Doc`/`MNode`, чтобы их можно было отправить воркеру через `postMessage`
+ *  (см. `layout.worker.ts`, `collectGeomInputs`). */
+export interface NodeGeomInput {
+  text: string;
+  depth: number;
+  hasTask: boolean;
+  hasNote: boolean;
+  empty: boolean;
+}
+
+/** «Отпечаток» входных данных узла — если он не изменился, геометрия в
+ *  `LayoutCache` переиспользуется без повторного `wrapText`. */
+export function nodeFingerprint(n: NodeGeomInput): string {
+  return `${n.depth}|${n.hasTask}|${n.hasNote}|${n.empty ? '\u0000empty' : n.text}`;
+}
+
+/**
+ * Перенос и измерение текста одного узла — самая дорогая часть раскладки на
+ * больших картах (сотни/тысячи узлов): чистая функция, не знает про остальное
+ * дерево, поэтому её можно считать где угодно — на главном потоке (как
+ * раньше) или в `layout.worker.ts`, которому `computeLayout` ниже не нужен
+ * целиком, только эта часть.
+ */
+export function measureNodeGeom(n: NodeGeomInput): GeomEntry {
+  const { depth, hasTask, hasNote, empty, text } = n;
+  const st = STYLES[Math.min(depth, 2)];
+  const font = `${st.fw} ${st.fs}px ${FONT_NODE}`;
+  const { lines, w: tw } = wrapText(empty ? 'Пусто' : text, font, MAX_TEXT_W);
+  const lh = Math.round(st.fs * 1.35);
+  const tx = st.px + (hasTask ? CHECK_W : 0);
+  const w = tx + st.px + (hasNote ? NOTE_W : 0) + Math.max(tw, 24) + 2;
+  const h = lines.length * lh + st.py * 2;
+  return { key: nodeFingerprint(n), lines, w, h, lh, tx, empty };
+}
+
+/**
+ * Данные всех узлов документа для прогрева `LayoutCache` целиком — не только
+ * видимых (раскрытых) на момент вызова: ветка может быть раскрыта позже, и
+ * тогда лучше, чтобы её геометрия уже была посчитана. Порядок/видимость тут
+ * не нужны (в отличие от `computeLayout`) — только вход для `measureNodeGeom`.
+ */
+export function collectGeomInputs(doc: Doc): (NodeGeomInput & { id: string })[] {
+  const out: (NodeGeomInput & { id: string })[] = [];
+  const walk = (id: string, depth: number) => {
+    const n = doc.nodes[id];
+    if (!n) return;
+    const text = n.text;
+    out.push({ id, text, depth, hasTask: !!n.task, hasNote: !!n.note, empty: !text.trim() });
+    for (const c of n.children) walk(c, depth + 1);
+  };
+  walk(doc.root, 0);
+  return out;
+}
+
+/**
+ * Количество узлов, начиная с которого прогрев `LayoutCache` имеет смысл
+ * переносить в `layout.worker.ts` (см. `lib/io.tsx` → `importFile`): ниже
+ * порога главный поток и так справляется за один кадр, а накладные расходы
+ * на сообщение воркеру того не стоят.
+ */
+export const WORKER_WARM_THRESHOLD = 300;
+
+/** Общий на всё приложение кеш геометрии узлов — переживает переключение
+ *  карт и перерисовки `App.tsx` (см. его комментарий о `LayoutCache`), и
+ *  именно его прогревает `warmLayoutCacheAsync` до того, как новая карта
+ *  попадёт в стор. */
+export const sharedLayoutCache: LayoutCache = new Map();
+
+export function computeLayout(doc: Doc, editId?: string, editText?: string, cache?: LayoutCache): Layout {
   const { nodes, root } = doc;
   const boxes: Record<string, Box> = {};
   const order: string[] = [];
@@ -125,32 +239,35 @@ export function computeLayout(doc: Doc, editId?: string, editText?: string): Lay
     const editing = id === editId;
     const text = editing ? (editText ?? '') : n.text;
     const empty = !text.trim() && !editing;
-    const font = `${st.fw} ${st.fs}px ${FONT_NODE}`;
-    const { lines, w: tw } = wrapText(empty ? 'Пусто' : text, font, MAX_TEXT_W);
-    const lh = Math.round(st.fs * 1.35);
     const hasTask = !!n.task;
     const hasNote = !!n.note;
-    const tx = st.px + (hasTask ? CHECK_W : 0);
-    const w = tx + st.px + (hasNote ? NOTE_W : 0) + Math.max(tw, 24) + 2;
-    const h = lines.length * lh + st.py * 2;
+
+    const input: NodeGeomInput = { text, depth, hasTask, hasNote, empty };
+    const fp = nodeFingerprint(input);
+    let geom = cache?.get(id);
+    if (!geom || geom.key !== fp) {
+      geom = measureNodeGeom(input);
+      cache?.set(id, geom);
+    }
+
     const shape =
       n.shape && n.shape !== 'auto' ? n.shape : depth === 0 ? 'fill' : depth === 1 ? 'box' : 'line';
     boxes[id] = {
       id,
       x: 0,
       y: 0,
-      w,
-      h,
+      w: geom.w,
+      h: geom.h,
       depth,
       side: 'c',
-      lines,
-      empty,
+      lines: geom.lines,
+      empty: geom.empty,
       fs: st.fs,
       fw: st.fw,
-      lh,
+      lh: geom.lh,
       px: st.px,
       py: st.py,
-      tx,
+      tx: geom.tx,
       shape,
       color,
       kids: n.children.length > 0,
@@ -163,6 +280,11 @@ export function computeLayout(doc: Doc, editId?: string, editText?: string): Lay
     if (!n.collapsed) n.children.forEach((c) => build(c, depth + 1, color));
   };
   build(root, 0);
+
+  if (cache) {
+    const alive = new Set(order);
+    for (const id of cache.keys()) if (!alive.has(id)) cache.delete(id);
+  }
 
   const kidsOf = (id: string) => (nodes[id].collapsed ? [] : nodes[id].children);
   const mainSize = (b: Box) => (horizontal ? b.w : b.h);
@@ -389,7 +511,13 @@ export interface Drop {
   zone: 'child' | 'before' | 'after';
 }
 
-export function dropTarget(layout: Layout, doc: Doc, x: number, y: number, exclude: Set<string>): Drop | null {
+export function dropTarget(
+  layout: Layout,
+  doc: Doc,
+  x: number,
+  y: number,
+  exclude: Set<string>,
+): Drop | null {
   const vertical = doc.layout !== 'down';
   const m = 6;
   for (const id of layout.order) {
