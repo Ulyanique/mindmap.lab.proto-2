@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useStore } from './store';
-import { computeLayout, type LayoutCache } from './lib/layout';
+import { computeLayout, sharedLayoutCache } from './lib/layout';
 import { titleOf } from './lib/model';
 import { useClipboardAndDrop, useShortcuts } from './hooks/useGlobal';
 import { Canvas } from './components/Canvas';
@@ -25,10 +25,11 @@ export default function App() {
   const toast = useStore((s) => s.toast);
   const linkFrom = useStore((s) => s.linkFrom);
 
-  // Переживает перерисовки: позволяет computeLayout не пересчитывать перенос
-  // текста для узлов, которые не менялись (см. комментарий к LayoutCache).
-  const layoutCache = useRef<LayoutCache>(new Map());
-  const layout = useMemo(() => computeLayout(doc, editId, draft, layoutCache.current), [doc, editId, draft]);
+  // Общий на всё приложение кеш (см. sharedLayoutCache в lib/layout.ts):
+  // позволяет computeLayout не пересчитывать перенос текста для узлов,
+  // которые не менялись, и его же прогревает lib/io.tsx при импорте больших
+  // карт через layout.worker.ts, пока карта ещё не попала в стор.
+  const layout = useMemo(() => computeLayout(doc, editId, draft, sharedLayoutCache), [doc, editId, draft]);
   const ref = useRef({ doc, layout });
   ref.current = { doc, layout };
 

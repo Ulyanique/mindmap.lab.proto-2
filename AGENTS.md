@@ -47,6 +47,8 @@ Tailwind 4 + Zustand 5, собирается в один файл `dist/index.ht
 ```
 src/
   main.tsx, App.tsx       — точка входа, сборка layout + панелей
+  vite-env.d.ts            — /// <reference types="vite/client" /> (нужен для
+                              импортов вида *.worker.ts?worker&inline, см. ниже)
   store/                  — состояние (zustand), один стор из слайсов:
     index.ts              — сборка слайсов + автосохранение
     types.ts              — State и типы слайсов (читать первым)
@@ -64,7 +66,10 @@ src/
   lib/
     model.ts               — типы Doc/MNode, чистые операции над деревом, sanitizeDoc,
                               focusBranch (набор id для фокус-режима)
-    layout.ts               — измерение текста, раскладка дерева, геометрия рёбер, LayoutCache
+    layout.ts               — измерение текста, раскладка дерева, геометрия рёбер, LayoutCache,
+                              measureNodeGeom/sharedLayoutCache (переиспользуются воркером ниже)
+    layout.worker.ts         — тот же measureNodeGeom на OffscreenCanvas, вне главного потока
+    layoutWorkerClient.ts     — создаёт layout.worker.ts (?worker&inline), warmLayoutCacheAsync
     formats.ts               — outline / Markdown / OPML: сериализация и разбор
     io.tsx                    — импорт/экспорт файлов, растеризация SVG→PNG
     commands.ts               — реестр команд для палитры (Ctrl/⌘+K) и справки
@@ -228,6 +233,16 @@ AWS_EXECUTION_ENV=AWS_Lambda_nodejs22.x AWS_LAMBDA_FUNCTION_NAME=shot \
   клик по холсту) проверен отдельно вручную через `@sparticuz/chromium` (см.
   «Визуальная проверка» выше) — тесты выше проверяют только данные/состояние,
   не сам SVG-рендер.
+- Воркер для раскладки (`layout.worker.ts`/`layoutWorkerClient.ts`):
+  `layout.test.ts` проверяет, что `measureNodeGeom`/`collectGeomInputs` дают
+  геометрию, бит-в-бит совпадающую с тем, что сам `computeLayout` положил бы
+  в `LayoutCache` (иначе прогрев воровал бы время, а не экономил — кеш
+  просто не совпал бы по ключу и всё равно пересчитался бы). `tests/
+layoutWorkerClient.test.ts` — `warmLayoutCacheAsync` в его синхронном
+  запасном пути (в jsdom нет `Worker`, см. AGENTS.md). Сам факт, что
+  `layout.worker.ts` действительно запускается отдельным потоком и не
+  блокирует интерфейс при импорте большой карты, проверен вручную через
+  `@sparticuz/chromium` (`page.workers()`), не в vitest.
 
 Правило: добавляешь функцию в `lib/*` или метод в `store/*Slice.ts` — рядом
 добавляешь тест. Баг нашёлся в проде — сначала тест, который его
@@ -243,9 +258,32 @@ AWS_EXECUTION_ENV=AWS_Lambda_nodejs22.x AWS_LAMBDA_FUNCTION_NAME=shot \
 - **`LayoutCache`** (`lib/layout.ts`) — при редактировании текста узла
   `computeLayout` вызывается на каждое нажатие клавиши; кеш переиспользует
   геометрию узлов, чьи входные данные (глубина/текст/флаги) не изменились.
-  `App.tsx` держит один кеш в `useRef` на время жизни компонента — если
-  добавляешь ещё один вызов `computeLayout` в хот-пути (не разовый экспорт),
-  заведи для него свой кеш или передай тот же через проп.
+  `sharedLayoutCache` — один такой кеш на всё приложение (модульный
+  синглтон, не `useRef`): `App.tsx` использует его для рендера, а
+  `lib/io.tsx` прогревает его же через воркер при импорте большой карты
+  _до_ того, как она попадёт в стор (иначе прогревать было бы нечего —
+  `useRef` живёт только внутри компонента). Если добавляешь ещё один вызов
+  `computeLayout` в хот-пути рендера (не разовый экспорт), используй тот же
+  `sharedLayoutCache`, а не свой — иначе прогрев воркером не будет виден.
+- **`layout.worker.ts` + `layoutWorkerClient.ts`** — перенос измерения текста
+  (`measureNodeGeom`) на `OffscreenCanvas` вне главного потока, см.
+  ROADMAP/CHANGELOG. Два нюанса, которые стоит знать перед правкой:
+  - Создаётся через `import X from './layout.worker.ts?worker&inline'`
+    (суффикс `?worker&inline` — встроенная функциональность Vite, типы для
+    него в `vite/client.d.ts`, отсюда `src/vite-env.d.ts`). `&inline` здесь
+    обязателен, а не косметика: обычный `?worker` эмитит отдельный файл
+    чанка, который `vite-plugin-singlefile` не умеет встроить в единый
+    `dist/index.html` — получилась бы сборка с висячей ссылкой на
+    несуществующий файл. `&inline` вместо этого кладёт код воркера в сам
+    бандл строкой и создаёт `Worker` из `Blob`/`ObjectURL` в рантайме —
+    проверено (`npm run build` → `dist/` содержит только один `index.html`).
+  - Проект не грузит шрифты через `@font-face`/Google Fonts (`FONT_NODE` —
+    только системный стек: `ui-sans-serif`/`system-ui`/`-apple-system`/…),
+    поэтому `OffscreenCanvas` в воркере резолвит тот же шрифт, что и canvas
+    в окне, без рассинхронизации. **Если в проект когда-нибудь добавят
+    кастомный веб-шрифт** — его надо будет явно зарегистрировать и в воркере
+    (`self.fonts.add(new FontFace(...))`), иначе прогретая геометрия будет
+    чуть отличаться от того, что реально нарисует главный поток.
 - **Сенсорный ввод — через `@custom-variant coarse`** (`src/index.css`,
   `@media (pointer: coarse)`), не через ширину экрана: ноутбук с тачскрином
   должен получать обычные (не увеличенные) кнопки мышью. Ширина экрана

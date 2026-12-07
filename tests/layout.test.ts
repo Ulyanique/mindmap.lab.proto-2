@@ -1,6 +1,12 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { addNode, createDoc } from '../src/lib/model';
-import { computeLayout, type LayoutCache } from '../src/lib/layout';
+import {
+  type LayoutCache,
+  collectGeomInputs,
+  computeLayout,
+  measureNodeGeom,
+  nodeFingerprint,
+} from '../src/lib/layout';
 
 // jsdom не реализует 2D canvas (getContext('2d') возвращает null), а computeLayout
 // меряет текст через него. Подменяем на детерминированный стаб: ширина ~
@@ -119,5 +125,66 @@ describe('computeLayout', () => {
     computeLayout(withoutA, undefined, undefined, cache);
 
     expect(cache.has(a)).toBe(false);
+  });
+});
+
+describe('measureNodeGeom / nodeFingerprint / collectGeomInputs', () => {
+  it('measureNodeGeom даёт тот же результат, что и прогрев внутри computeLayout', () => {
+    const { d, add } = doc();
+    const a = add(d.root, 'ветка подлиннее для переноса строк, чтобы было несколько строк');
+    add(a, 'лист');
+
+    const cache: LayoutCache = new Map();
+    const layout = computeLayout(d, undefined, undefined, cache);
+
+    // Прогреваем независимый кеш «вручную» через measureNodeGeom (то же, что
+    // делает layoutWorkerClient.warmLayoutCacheAsync/воркер) — геометрия и
+    // ключ кеша должны совпасть с тем, что сам computeLayout положил бы туда.
+    for (const input of collectGeomInputs(d)) {
+      const geom = measureNodeGeom(input);
+      const cached = cache.get(input.id)!;
+      expect(geom).toEqual(cached);
+      expect(geom.w).toBe(layout.boxes[input.id].w);
+      expect(geom.h).toBe(layout.boxes[input.id].h);
+    }
+  });
+
+  it('прогретый извне кеш не пересчитывается заново в computeLayout (та же ссылка)', () => {
+    const { d, add } = doc();
+    add(d.root, 'узел а');
+    add(d.root, 'узел б');
+
+    const cache: LayoutCache = new Map();
+    for (const input of collectGeomInputs(d)) cache.set(input.id, measureNodeGeom(input));
+
+    const layout = computeLayout(d, undefined, undefined, cache);
+    for (const id of layout.order) {
+      // та же ссылка на объект геометрии — значит, не было повторного wrapText
+      expect(layout.boxes[id].lines).toBe(cache.get(id)!.lines);
+    }
+  });
+
+  it('nodeFingerprint отличает узлы по тексту/глубине/задаче/заметке', () => {
+    const base = { text: 'текст', depth: 1, hasTask: false, hasNote: false, empty: false };
+    expect(nodeFingerprint(base)).toBe(nodeFingerprint({ ...base }));
+    expect(nodeFingerprint(base)).not.toBe(nodeFingerprint({ ...base, text: 'другой' }));
+    expect(nodeFingerprint(base)).not.toBe(nodeFingerprint({ ...base, depth: 2 }));
+    expect(nodeFingerprint(base)).not.toBe(nodeFingerprint({ ...base, hasTask: true }));
+    expect(nodeFingerprint(base)).not.toBe(nodeFingerprint({ ...base, hasNote: true }));
+  });
+
+  it('collectGeomInputs обходит весь документ, включая свёрнутые ветки', () => {
+    const { d, add } = doc();
+    const a = add(d.root, 'ветка');
+    const leaf = add(a, 'лист');
+    const collapsed = { ...d, nodes: { ...d.nodes, [a]: { ...d.nodes[a], collapsed: true } } };
+
+    const ids = collectGeomInputs(collapsed).map((i) => i.id);
+    // в отличие от computeLayout.order, тут нет пропуска скрытых узлов —
+    // раскладка может позже раскрыть ветку, и геометрия уже должна быть готова
+    expect(ids.sort()).toEqual([d.root, a, leaf].sort());
+
+    const leafInput = collectGeomInputs(collapsed).find((i) => i.id === leaf)!;
+    expect(leafInput.depth).toBe(2);
   });
 });

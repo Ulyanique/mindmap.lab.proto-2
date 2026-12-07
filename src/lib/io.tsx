@@ -2,7 +2,15 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MapGraphic } from '../components/MapGraphic';
 import { useStore } from '../store';
 import { type Doc, docFromTrees, sanitizeDoc, titleOf } from './model';
-import { type EdgeStyle, type Layout, computeLayout } from './layout';
+import {
+  type EdgeStyle,
+  type Layout,
+  WORKER_WARM_THRESHOLD,
+  collectGeomInputs,
+  computeLayout,
+  sharedLayoutCache,
+} from './layout';
+import { warmLayoutCacheAsync } from './layoutWorkerClient';
 import { toMarkdown, toOpml, toOutline, parseOpml, parseOutline } from './formats';
 import { THEMES, type ThemeName } from './theme';
 import { FONT_NODE } from './theme';
@@ -190,7 +198,18 @@ export async function readImport(file: File): Promise<Doc[]> {
 
 export async function importFile(file: File) {
   try {
-    useStore.getState().importDocs(await readImport(file));
+    const docs = await readImport(file);
+    // Большие карты (импорт тысяч узлов разом) иначе заставили бы
+    // computeLayout на главном потоке измерить текст каждого нового узла
+    // синхронно и подряд — заметная заморозка интерфейса именно в момент
+    // появления карты. Прогреваем LayoutCache заранее через layout.worker.ts,
+    // пока карты ещё нет в сторе: когда App.tsx впервые вызовет computeLayout
+    // для неё, измерять будет почти нечего (см. WORKER_WARM_THRESHOLD).
+    const total = docs.reduce((n, d) => n + Object.keys(d.nodes).length, 0);
+    if (total > WORKER_WARM_THRESHOLD) {
+      await warmLayoutCacheAsync(docs.flatMap(collectGeomInputs), sharedLayoutCache);
+    }
+    useStore.getState().importDocs(docs);
   } catch (e) {
     useStore.getState().notify('Ошибка импорта: ' + (e as Error).message);
   }
