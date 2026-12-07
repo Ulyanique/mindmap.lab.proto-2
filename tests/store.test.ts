@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STORAGE_KEY, useStore } from '../src/store';
 import { createDoc } from '../src/lib/model';
+import { CURRENT_SCHEMA } from '../src/lib/schema';
 
 /** Сбрасывает синглтон стора к одной чистой карте. */
 function reset() {
@@ -18,6 +19,8 @@ function reset() {
     linkFrom: null,
     clip: null,
     toast: null,
+    contextMenu: null,
+    confirm: null,
   });
   return d;
 }
@@ -222,6 +225,7 @@ describe('сохранение в localStorage', () => {
     const raw = localStorage.getItem(STORAGE_KEY);
     expect(raw).toBeTruthy();
     expect(JSON.parse(raw!).docs[0].root).toBe(root());
+    expect(JSON.parse(raw!).schema).toBe(CURRENT_SCHEMA);
   });
 
   it('при переполнении хранилища сообщает один раз и не роняет приложение', async () => {
@@ -239,5 +243,35 @@ describe('сохранение в localStorage', () => {
     useStore.getState().patch({ text: 'b' }, [root()]);
     await vi.advanceTimersByTimeAsync(500);
     expect(notify).not.toHaveBeenCalled(); // повторно не спамим
+  });
+});
+
+describe('requestConfirm/resolveConfirm — единый диалог подтверждения', () => {
+  it('requestConfirm открывает диалог, resolveConfirm(false) закрывает его без вызова onConfirm', () => {
+    const onConfirm = vi.fn();
+    useStore.getState().requestConfirm('Удалить карту «X»?', onConfirm);
+    expect(useStore.getState().confirm?.message).toBe('Удалить карту «X»?');
+
+    useStore.getState().resolveConfirm(false);
+    expect(useStore.getState().confirm).toBeNull();
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it('resolveConfirm(true) вызывает onConfirm ровно один раз и закрывает диалог', () => {
+    const onConfirm = vi.fn();
+    useStore.getState().requestConfirm('Удалить карту «X»?', onConfirm);
+    useStore.getState().resolveConfirm(true);
+
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(useStore.getState().confirm).toBeNull();
+  });
+
+  it('resolveConfirm без открытого диалога — не падает', () => {
+    expect(() => useStore.getState().resolveConfirm(true)).not.toThrow();
+  });
+
+  it('принимает необязательные подписи кнопок и флаг danger', () => {
+    useStore.getState().requestConfirm('Текст', vi.fn(), { confirmLabel: 'Снести', danger: false });
+    expect(useStore.getState().confirm).toMatchObject({ confirmLabel: 'Снести', danger: false });
   });
 });

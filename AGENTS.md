@@ -72,10 +72,14 @@ src/
     theme.ts, view.ts         — палитра цветов, шрифты, преобразования камеры
   components/              — UI: Canvas (жесты/рендер), MapGraphic (SVG узлов),
                               Toolbar/Sidebar/Inspector/StatusBar/MobileDock (панели),
-                              Palette/Help/ContextMenu (модалки), ui.tsx (Btn/Seg/Section)
+                              Palette/Help/ContextMenu/ConfirmDialog (модалки),
+                              ui.tsx (Btn/Seg/Section)
   hooks/
     useGlobal.ts             — глобальные хоткеи, буфер обмена, drag&drop файлов
     useFocusTrap.ts          — фокус-ловушка для модальных диалогов/меню (см. lib/a11y.ts)
+    useArmedConfirm.ts       — «вооружаемая» кнопка-подтверждение для деструктивных
+                                действий с анкером в UI (без модалки); для действий
+                                без анкера см. ConfirmDialog/requestConfirm ниже
 tests/                     — vitest; см. «Тесты» ниже
 docs/analysis.md           — разбор архитектуры и история решений (обновляется, не статика)
 .github/workflows-updates/ — заготовки CI (см. правило 7 выше)
@@ -106,7 +110,8 @@ Node.js 20+ (см. `engines` в `package.json`; CI использует 22).
 - `formats.test.ts` — outline / Markdown / OPML.
 - `store.test.ts` — стор целиком через `useStore` (после рефакторинга на
   слайсы работает без изменений — тестируется публичное поведение, не
-  внутренняя структура файлов).
+  внутренняя структура файлов); включает `requestConfirm`/`resolveConfirm`
+  (`ConfirmState` в `uiSlice.ts`).
 - `layout.test.ts` — раскладка и `LayoutCache`. `jsdom` не реализует 2D
   canvas (`getContext('2d')` возвращает `null`), поэтому файл подменяет
   `HTMLCanvasElement.prototype.getContext` детерминированным стабом

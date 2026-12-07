@@ -33,6 +33,15 @@ export function useShortcuts(ref: Ref) {
         }
         return;
       }
+      if (st.confirm) {
+        // Пока открыт диалог подтверждения, остальные хоткеи (включая Escape,
+        // который иначе снял бы выделение на холсте) не должны просачиваться.
+        // Enter намеренно не обрабатывается здесь: активирует ту кнопку
+        // («Отмена»/«Удалить»), на которой сейчас фокус — обычное поведение
+        // браузера для <button>, а не «Enter всегда подтверждает».
+        if (e.key === 'Escape') st.resolveConfirm(false);
+        return;
+      }
       if (e.code === 'F1') {
         e.preventDefault();
         st.setHelp(true);

@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
 import { useStore } from '../store';
 import { titleOf } from '../lib/model';
 import { exportAs, pickAndImport } from '../lib/io';
+import { useArmedConfirm } from '../hooks/useArmedConfirm';
 import { cn } from '../utils/cn';
 import { Icon } from './Icon';
 import { Btn } from './ui';
@@ -11,13 +11,7 @@ export function Sidebar() {
   const docs = useStore((s) => s.docs);
   const activeId = useStore((s) => s.activeId);
   const { openDoc, newDoc, duplicateDoc, deleteDoc, setSetting } = useStore.getState();
-  const [confirm, setConfirm] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!confirm) return;
-    const t = setTimeout(() => setConfirm(null), 3000);
-    return () => clearTimeout(t);
-  }, [confirm]);
+  const { isArmed, arm, disarm } = useArmedConfirm();
 
   return (
     <aside
@@ -63,14 +57,14 @@ export function Sidebar() {
               <div
                 className={cn(
                   'absolute top-1.5 right-1 items-center bg-hover',
-                  confirm === id ? 'flex' : 'hidden group-focus-within:flex group-hover:flex',
+                  isArmed(id) ? 'flex' : 'hidden group-focus-within:flex group-hover:flex',
                 )}
               >
-                {confirm === id ? (
+                {isArmed(id) ? (
                   <button
                     type="button"
                     onClick={() => {
-                      setConfirm(null);
+                      disarm();
                       deleteDoc(id);
                     }}
                     className="h-6 bg-ink px-2 text-[10px] text-paper"
@@ -88,7 +82,7 @@ export function Sidebar() {
                     </Btn>
                     <Btn
                       title="Удалить"
-                      onClick={() => setConfirm(id)}
+                      onClick={() => arm(id)}
                       className="h-6 min-w-6 coarse:h-10 coarse:min-w-10"
                     >
                       <Icon name="trash" size={13} />

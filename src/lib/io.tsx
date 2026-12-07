@@ -102,6 +102,13 @@ export async function exportAs(kind: ExportKind) {
         break;
       case 'svg':
       case 'png': {
+        // Без этого первый экспорт сразу после загрузки страницы иногда
+        // измеряет текст ещё не готовым шрифтом (canvas `measureText` в
+        // `computeLayout`, см. `lib/layout.ts`), а рисует (растеризация PNG
+        // через <img>, нативный текст в SVG) уже загруженным — ширины узлов
+        // «прыгают» между измерением и отрисовкой. `document.fonts` нет в
+        // jsdom/старых браузерах — опциональный доступ, тогда просто не ждём.
+        await document.fonts?.ready;
         const { svg, W, H } = buildSvg(doc, computeLayout(doc), s.settings.theme, s.settings.edge);
         if (kind === 'svg') download(`${name}.svg`, svg, 'image/svg+xml;charset=utf-8');
         else download(`${name}.png`, await svgToPng(svg, W, H));

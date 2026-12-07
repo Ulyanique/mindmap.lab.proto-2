@@ -13,6 +13,7 @@ import { Palette } from './components/Palette';
 import { Help } from './components/Help';
 import { MobileDock } from './components/MobileDock';
 import { ContextMenu } from './components/ContextMenu';
+import { ConfirmDialog } from './components/ConfirmDialog';
 
 export default function App() {
   const doc = useStore((s) => s.docs[s.activeId]);
@@ -89,6 +90,7 @@ export default function App() {
       {palette && <Palette key={palette} />}
       {help && <Help />}
       <ContextMenu />
+      <ConfirmDialog />
     </div>
   );
 }

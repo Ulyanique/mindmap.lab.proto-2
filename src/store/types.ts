@@ -49,6 +49,21 @@ export interface ContextMenuState {
   target: ContextMenuTarget;
 }
 
+/**
+ * Единый модальный диалог подтверждения для деструктивных действий без
+ * постоянного якоря в интерфейсе (например, команда «Удалить карту…» из
+ * палитры Ctrl/⌘+K) — замена блокирующему `window.confirm`. Для действий
+ * с якорем (кнопка в списке) предпочтительнее вооружаемая кнопка-таймер
+ * (см. `useArmedConfirm`) — она не прерывает поток работы модалкой.
+ */
+export interface ConfirmState {
+  message: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  danger?: boolean;
+  onConfirm: () => void;
+}
+
 export interface Hist {
   past: Doc[];
   future: Doc[];
@@ -153,6 +168,7 @@ export interface UiSlice {
   help: boolean;
   toast: { id: number; text: string } | null;
   contextMenu: ContextMenuState | null;
+  confirm: ConfirmState | null;
 
   setSetting: <K extends keyof Settings>(k: K, v: Settings[K]) => void;
   openPalette: (m: PaletteMode) => void;
@@ -160,6 +176,14 @@ export interface UiSlice {
   notify: (text: string) => void;
   openContextMenu: (x: number, y: number, target: ContextMenuTarget) => void;
   closeContextMenu: () => void;
+  /** Открывает единый диалог подтверждения; `onConfirm` выполняется только по явному согласию. */
+  requestConfirm: (
+    message: string,
+    onConfirm: () => void,
+    opts?: Partial<Omit<ConfirmState, 'message' | 'onConfirm'>>,
+  ) => void;
+  /** `true` — выполнить `onConfirm` и закрыть; `false` — просто закрыть. */
+  resolveConfirm: (ok: boolean) => void;
 }
 
 export type State = DocsSlice &

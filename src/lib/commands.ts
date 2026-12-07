@@ -125,7 +125,8 @@ export function getCommands(): Command[] {
   add('Карта', 'Новая карта', () => s.newDoc(), `${ALT}+N`);
   add('Карта', 'Дублировать карту', () => s.duplicateDoc(s.activeId));
   add('Карта', 'Удалить карту…', () => {
-    if (window.confirm(`Удалить карту «${titleOf(doc)}»?`)) s.deleteDoc(s.activeId);
+    const id = s.activeId;
+    s.requestConfirm(`Удалить карту «${titleOf(doc)}»?`, () => s.deleteDoc(id));
   });
   add('Карта', 'Импортировать файл…', pickAndImport);
   add('Карта', 'Экспорт: PNG', () => void exportAs('png'));
