@@ -20,6 +20,7 @@ export function Btn({ children, onClick, title, active, disabled, className }: B
       onClick={onClick}
       className={cn(
         'inline-flex h-7 min-w-7 items-center justify-center gap-1.5 px-1.5 text-[11px] whitespace-nowrap text-ink select-none',
+        'coarse:h-11 coarse:min-w-11 coarse:gap-2 coarse:px-2.5 coarse:text-xs',
         'hover:bg-hover disabled:opacity-30 disabled:hover:bg-transparent',
         active && 'bg-ink text-paper hover:bg-ink',
         className,
@@ -51,6 +52,7 @@ export function Seg<T extends string>({ value, options, onChange }: SegProps<T>)
           onClick={() => onChange(o.value)}
           className={cn(
             'h-7 min-w-0 flex-1 truncate px-1 text-[11px] select-none',
+            'coarse:h-11 coarse:text-xs',
             i > 0 && 'border-l border-line',
             value === o.value ? 'bg-ink text-paper' : 'text-ink hover:bg-hover',
           )}

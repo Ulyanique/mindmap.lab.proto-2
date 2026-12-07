@@ -11,6 +11,7 @@ import { Inspector } from './components/Inspector';
 import { Minimap } from './components/Minimap';
 import { Palette } from './components/Palette';
 import { Help } from './components/Help';
+import { MobileDock } from './components/MobileDock';
 
 export default function App() {
   const doc = useStore((s) => s.docs[s.activeId]);
@@ -44,14 +45,30 @@ export default function App() {
     document.title = `${title} — mindmap`;
   }, [title]);
 
+  const setSetting = useStore((s) => s.setSetting);
+  // На широком экране (lg+) панели встроены в раскладку и бэкдроп не нужен —
+  // класс lg:hidden убирает его именно там, оставляя клик-затемнение только
+  // на телефонах/планшетах, где Sidebar/Inspector выезжают поверх холста.
+  const overlayOpen = settings.sidebar || settings.inspector;
+
   return (
     <div className="flex h-full w-full flex-col bg-paper text-ink">
       <Toolbar />
       <div className="flex min-h-0 flex-1">
+        {overlayOpen && (
+          <div
+            className="fixed inset-0 z-30 bg-ink/30 lg:hidden"
+            onClick={() => {
+              setSetting('sidebar', false);
+              setSetting('inspector', false);
+            }}
+          />
+        )}
         {settings.sidebar && <Sidebar />}
         <main className="relative min-w-0 flex-1 overflow-hidden">
           <Canvas doc={doc} layout={layout} />
           {settings.minimap && <Minimap layout={layout} />}
+          <MobileDock />
           {linkFrom && (
             <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 border border-ink bg-paper px-3 py-1.5 text-[11px]">
               Связь: выберите целевой узел · Esc — отмена

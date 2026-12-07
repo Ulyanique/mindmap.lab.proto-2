@@ -1,6 +1,9 @@
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
+/* Сенсорный ввод (палец, стилус) — не экран по ширине, а конкретно точность указателя.
+   Ноутбук с тачскрином получит обычные размеры мышью и крупные пальцем, как и должно быть. */
+@custom-variant coarse (@media (pointer: coarse));
 
 :root {
   --paper: #ffffff;

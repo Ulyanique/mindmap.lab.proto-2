@@ -13,7 +13,7 @@ export function Toolbar() {
   const s = useStore.getState;
 
   return (
-    <header className="flex h-10 shrink-0 items-center gap-0.5 border-b border-line px-2">
+    <header className="flex min-h-10 coarse:min-h-14 shrink-0 items-center gap-0.5 border-b border-line px-2 [padding-top:env(safe-area-inset-top)]">
       <Btn title={`Карты (${ALT}+1)`} active={settings.sidebar} onClick={() => set('sidebar', !settings.sidebar)}>
         <Icon name="sidebar" />
       </Btn>
