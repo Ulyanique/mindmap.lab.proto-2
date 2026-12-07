@@ -12,6 +12,7 @@ import { Minimap } from './components/Minimap';
 import { Palette } from './components/Palette';
 import { Help } from './components/Help';
 import { MobileDock } from './components/MobileDock';
+import { ContextMenu } from './components/ContextMenu';
 
 export default function App() {
   const doc = useStore((s) => s.docs[s.activeId]);
@@ -88,6 +89,7 @@ export default function App() {
       <StatusBar />
       {palette && <Palette key={palette} />}
       {help && <Help />}
+      <ContextMenu />
     </div>
   );
 }

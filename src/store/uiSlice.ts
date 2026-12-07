@@ -12,10 +12,13 @@ export function createUiSlice(init: UiInit): Slice<UiSlice> {
     palette: null,
     help: false,
     toast: null,
+    contextMenu: null,
 
     setSetting: (k, v) => set((s) => ({ settings: { ...s.settings, [k]: v } })),
     openPalette: (m) => set({ palette: m }),
     setHelp: (v) => set({ help: v }),
     notify: makeNotify(set),
+    openContextMenu: (x, y, target) => set({ contextMenu: { x, y, target } }),
+    closeContextMenu: () => set({ contextMenu: null }),
   });
 }

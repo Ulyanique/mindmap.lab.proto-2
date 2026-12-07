@@ -60,6 +60,13 @@ export function Canvas({ doc, layout }: Props) {
 
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<{ d: number; cx: number; cy: number } | null>(null);
+  const longPress = useRef<{ timer: number; el: Element; x: number; y: number } | null>(null);
+  const clearLongPress = () => {
+    if (longPress.current) {
+      window.clearTimeout(longPress.current.timer);
+      longPress.current = null;
+    }
+  };
 
   const [dv, setDv] = useState<DragVis | null>(null);
   const [mq, setMq] = useState<{ x1: number; y1: number; x2: number; y2: number } | null>(null);
@@ -135,6 +142,8 @@ export function Canvas({ doc, layout }: Props) {
     if (!linkFrom) setPtr(null);
   }, [linkFrom]);
 
+  useEffect(() => clearLongPress, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   /* ---------- указатель ---------- */
   const toLocal = (e: { clientX: number; clientY: number }) => {
     const r = wrap.current!.getBoundingClientRect();
@@ -144,15 +153,43 @@ export function Canvas({ doc, layout }: Props) {
     return { sx, sy, x: (sx - v.x) / v.k, y: (sy - v.y) / v.k };
   };
 
+  /**
+   * Открывает контекстное меню: по узлу/связи под `el` либо по пустому холсту.
+   * Выбор узла/связи, на которые открыли меню, синхронизирует само построение
+   * пунктов меню (см. lib/contextMenu.ts) — здесь только определяем цель.
+   */
+  const openContextMenuAt = (el: Element, x: number, y: number) => {
+    const st = useStore.getState();
+    const nd = el.closest('[data-node]');
+    const lk = el.closest('[data-link]');
+    if (nd) {
+      st.openContextMenu(x, y, { kind: 'node', id: nd.getAttribute('data-node')! });
+    } else if (lk) {
+      st.openContextMenu(x, y, { kind: 'link', id: lk.getAttribute('data-link')! });
+    } else {
+      st.select([]);
+      st.openContextMenu(x, y, { kind: 'canvas' });
+    }
+  };
+
+  const onContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).tagName === 'TEXTAREA') return;
+    e.preventDefault();
+    clearLongPress();
+    openContextMenuAt(e.target as Element, e.clientX, e.clientY);
+  };
+
   const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button > 1) return;
     if ((e.target as HTMLElement).tagName === 'TEXTAREA') return;
+    if (useStore.getState().contextMenu) useStore.getState().closeContextMenu();
     const st = useStore.getState();
     if (e.pointerType !== 'mouse') {
       const lp = toLocal(e);
       pointers.current.set(e.pointerId, { x: lp.sx, y: lp.sy });
       if (pointers.current.size === 2) {
         // два пальца — масштабирование щипком
+        clearLongPress();
         drag.current = null;
         setDv(null);
         setMq(null);
@@ -164,6 +201,31 @@ export function Canvas({ doc, layout }: Props) {
         return;
       }
       if (pointers.current.size > 2) return;
+      if (pointers.current.size === 1) {
+        // долгое нажатие одним пальцем — контекстное меню (аналог правого клика)
+        const startEl = e.target as Element;
+        const cx = e.clientX;
+        const cy = e.clientY;
+        const pid = e.pointerId;
+        longPress.current = {
+          el: startEl,
+          x: cx,
+          y: cy,
+          timer: window.setTimeout(() => {
+            longPress.current = null;
+            drag.current = null;
+            setDv(null);
+            setMq(null);
+            setPanning(false);
+            try {
+              wrap.current?.releasePointerCapture(pid);
+            } catch {
+              /* ignore */
+            }
+            openContextMenuAt(startEl, cx, cy);
+          }, 550),
+        };
+      }
     }
     // снимаем фокус с полей (инспектор и т. п.); открытый редактор узла применится через onBlur
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -240,6 +302,9 @@ export function Canvas({ doc, layout }: Props) {
 
   const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const st = useStore.getState();
+    if (longPress.current && Math.hypot(e.clientX - longPress.current.x, e.clientY - longPress.current.y) > 10) {
+      clearLongPress();
+    }
     if (pointers.current.has(e.pointerId)) {
       const lp = toLocal(e);
       pointers.current.set(e.pointerId, { x: lp.sx, y: lp.sy });
@@ -292,6 +357,7 @@ export function Canvas({ doc, layout }: Props) {
   };
 
   const finish = (e: React.PointerEvent<HTMLDivElement>, cancelled: boolean) => {
+    clearLongPress();
     const wasPinch = pinch.current !== null;
     pointers.current.delete(e.pointerId);
     if (pointers.current.size < 2) pinch.current = null;
@@ -393,6 +459,7 @@ export function Canvas({ doc, layout }: Props) {
       onPointerMove={onMove}
       onPointerUp={(e) => finish(e, false)}
       onPointerCancel={(e) => finish(e, true)}
+      onContextMenu={onContextMenu}
     >
       <svg className="absolute inset-0 h-full w-full">
         <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>

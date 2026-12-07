@@ -39,6 +39,15 @@ export interface Clip {
 
 export type PaletteMode = 'all' | 'nodes' | null;
 
+/** Что именно было нажато правой кнопкой/долгим тапом — контекст для меню. */
+export type ContextMenuTarget = { kind: 'node'; id: string } | { kind: 'link'; id: string } | { kind: 'canvas' };
+
+export interface ContextMenuState {
+  x: number;
+  y: number;
+  target: ContextMenuTarget;
+}
+
 export interface Hist {
   past: Doc[];
   future: Doc[];
@@ -140,11 +149,14 @@ export interface UiSlice {
   palette: PaletteMode;
   help: boolean;
   toast: { id: number; text: string } | null;
+  contextMenu: ContextMenuState | null;
 
   setSetting: <K extends keyof Settings>(k: K, v: Settings[K]) => void;
   openPalette: (m: PaletteMode) => void;
   setHelp: (v: boolean) => void;
   notify: (text: string) => void;
+  openContextMenu: (x: number, y: number, target: ContextMenuTarget) => void;
+  closeContextMenu: () => void;
 }
 
 export type State = DocsSlice &
