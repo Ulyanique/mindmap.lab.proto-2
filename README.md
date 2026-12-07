@@ -52,7 +52,18 @@ tests/
 
 Тесты не зависят от DOM-рендера: проверяется логика (`vitest` + `jsdom` только ради `DOMParser`
 в разборе OPML и стаба canvas-измерения текста в `layout.test.ts`). Заготовка CI (типы + тесты + сборка
-на каждый PR) — `docs/ci.yml.example`: скопируйте её в `.github/workflows/ci.yml`.
+на каждый PR) лежит в `.github/workflows-updates/ci.yml` — GitHub не запускает файлы из этой папки,
+только из `.github/workflows/`. Токен, которым пушится эта ветка, не имеет права `workflows`, поэтому
+сам агент не может положить файл туда напрямую; перенесите вручную:
+
+```bash
+mkdir -p .github/workflows
+cp .github/workflows-updates/ci.yml .github/workflows/ci.yml
+git add .github/workflows/ci.yml && git commit -m "ci: включить workflow" && git push
+```
+
+Дальнейшие правки CI в этой ветке будут попадать в `.github/workflows-updates/ci.yml` — перенос в
+`.github/workflows/` повторяйте вручную тем же способом.
 
 Ключевая идея: модель иммутабельна, `Doc` — обычный JSON, любая правка идёт через
 чистые функции из `lib/model.ts` и один `apply()` в сторе, поэтому undo/redo и
