@@ -169,6 +169,8 @@ export interface UiSlice {
   toast: { id: number; text: string } | null;
   contextMenu: ContextMenuState | null;
   confirm: ConfirmState | null;
+  /** Узел, на котором включён фокус-режим («показать только эту ветку»); `null` — выключен. */
+  branchFocus: string | null;
 
   setSetting: <K extends keyof Settings>(k: K, v: Settings[K]) => void;
   openPalette: (m: PaletteMode) => void;
@@ -176,6 +178,10 @@ export interface UiSlice {
   notify: (text: string) => void;
   openContextMenu: (x: number, y: number, target: ContextMenuTarget) => void;
   closeContextMenu: () => void;
+  /** Включает фокус-режим на `id` (по умолчанию — текущий `focus`); без цели — no-op. */
+  enterBranchFocus: (id?: string) => void;
+  /** Выключает фокус-режим (Escape или клик по пустому холсту). */
+  exitBranchFocus: () => void;
   /** Открывает единый диалог подтверждения; `onConfirm` выполняется только по явному согласию. */
   requestConfirm: (
     message: string,

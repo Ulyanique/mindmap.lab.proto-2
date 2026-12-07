@@ -14,6 +14,8 @@ export function StatusBar() {
   const set = useStore((s) => s.setSetting);
   const zoomBy = useStore((s) => s.zoomBy);
   const select = useStore((s) => s.select);
+  const branchFocus = useStore((s) => s.branchFocus);
+  const exitBranchFocus = useStore((s) => s.exitBranchFocus);
 
   const path = focus && doc.nodes[focus] ? pathTo(doc, focus) : [];
   const count = Object.keys(doc.nodes).length;
@@ -37,6 +39,17 @@ export function StatusBar() {
         ))}
         {sel.length > 1 && <span className="pl-3">выбрано: {sel.length}</span>}
       </nav>
+      {branchFocus && doc.nodes[branchFocus] && (
+        <button
+          type="button"
+          title="Выйти из фокус-режима (Esc)"
+          onClick={exitBranchFocus}
+          className="flex shrink-0 items-center gap-1 rounded border border-line px-1.5 py-0.5 text-ink hover:bg-hover"
+        >
+          <Icon name="focus" size={11} />
+          Только ветка
+        </button>
+      )}
       <span className="hidden shrink-0 sm:inline">
         узлов: {count}
         {doc.links.length > 0 && ` · связей: ${doc.links.length}`}

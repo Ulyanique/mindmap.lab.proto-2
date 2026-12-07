@@ -100,6 +100,18 @@ export function isInside(doc: Doc, ancestor: string, id: string): boolean {
   return false;
 }
 
+/**
+ * Узлы, которые остаются «в фокусе» для режима «показать только эту ветку»:
+ * сам узел, все его предки (чтобы путь от корня был виден) и все потомки.
+ * Всё остальное вызывающий код должен затемнить, не меняя структуру дерева
+ * и не трогая раскладку — набор used только для визуальной непрозрачности.
+ */
+export function focusBranch(doc: Doc, id: string): Set<string> {
+  const out = new Set(pathTo(doc, id));
+  for (const d of descendants(doc, id)) out.add(d);
+  return out;
+}
+
 export function topLevel(doc: Doc, ids: string[]): string[] {
   const set = new Set(ids);
   return ids.filter((id) => {

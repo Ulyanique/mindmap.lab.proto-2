@@ -27,6 +27,7 @@ export function createDocsSlice(init: DocsInit): Slice<DocsSlice> {
         selLink: null,
         linkFrom: null,
         editing: null,
+        branchFocus: null,
       }));
       get().startEdit(d.root);
     },
@@ -41,6 +42,7 @@ export function createDocsSlice(init: DocsInit): Slice<DocsSlice> {
         selLink: null,
         linkFrom: null,
         editing: null,
+        branchFocus: null,
       });
     },
     deleteDoc: (id) => {
@@ -73,6 +75,7 @@ export function createDocsSlice(init: DocsInit): Slice<DocsSlice> {
               selLink: null,
               linkFrom: null,
               editing: null,
+              branchFocus: null,
             }
           : {}),
       });
@@ -97,6 +100,7 @@ export function createDocsSlice(init: DocsInit): Slice<DocsSlice> {
         focus: copy.root,
         selLink: null,
         editing: null,
+        branchFocus: null,
       });
     },
     importDocs: (list) => {
@@ -120,6 +124,7 @@ export function createDocsSlice(init: DocsInit): Slice<DocsSlice> {
         selLink: null,
         editing: null,
         linkFrom: null,
+        branchFocus: null,
       });
       get().notify(list.length === 1 ? 'Карта импортирована' : `Импортировано карт: ${list.length}`);
     },

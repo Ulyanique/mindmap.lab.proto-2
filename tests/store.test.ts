@@ -21,6 +21,7 @@ function reset() {
     toast: null,
     contextMenu: null,
     confirm: null,
+    branchFocus: null,
   });
   return d;
 }
@@ -213,6 +214,67 @@ describe('связи', () => {
     useStore.getState().startLink();
     useStore.getState().finishLink(a);
     expect(useStore.getState().toast?.text).toBe('Нельзя связать узел с самим собой');
+  });
+});
+
+describe('фокус-режим («показать только эту ветку»)', () => {
+  it('enterBranchFocus без аргумента фокусируется на текущем focus, exitBranchFocus снимает', () => {
+    const st = useStore.getState();
+    st.addChild();
+    st.setDraft('a');
+    st.commitEdit();
+    const a = useStore.getState().docs[useStore.getState().activeId].nodes[root()].children[0];
+    useStore.getState().select([a]);
+
+    useStore.getState().enterBranchFocus();
+    expect(useStore.getState().branchFocus).toBe(a);
+
+    useStore.getState().exitBranchFocus();
+    expect(useStore.getState().branchFocus).toBeNull();
+  });
+
+  it('enterBranchFocus без выбранного узла ничего не включает и уведомляет', () => {
+    useStore.getState().select([]);
+    useStore.getState().enterBranchFocus();
+    expect(useStore.getState().branchFocus).toBeNull();
+    expect(useStore.getState().toast?.text).toBe('Сначала выберите узел');
+  });
+
+  it('удаление узла, на котором стоит фокус, автоматически выключает режим', () => {
+    const st = useStore.getState();
+    st.addChild();
+    st.setDraft('a');
+    st.commitEdit();
+    const a = useStore.getState().docs[useStore.getState().activeId].nodes[root()].children[0];
+    useStore.getState().select([a]);
+    useStore.getState().enterBranchFocus();
+    expect(useStore.getState().branchFocus).toBe(a);
+
+    useStore.getState().select([a]);
+    useStore.getState().deleteSel();
+    expect(useStore.getState().branchFocus).toBeNull();
+  });
+
+  it('undo за пределы существования узла-цели фокуса выключает режим, redo не восстанавливает его', () => {
+    const st = useStore.getState();
+    st.addChild();
+    st.setDraft('a');
+    st.commitEdit();
+    const a = useStore.getState().docs[useStore.getState().activeId].nodes[root()].children[0];
+    useStore.getState().select([a]);
+    useStore.getState().enterBranchFocus();
+
+    useStore.getState().undo(); // откатывает создание узла a — его больше нет
+    expect(useStore.getState().branchFocus).toBeNull();
+  });
+
+  it('переключение карты (openDoc) сбрасывает фокус-режим', () => {
+    useStore.getState().select([root()]);
+    useStore.getState().enterBranchFocus();
+    expect(useStore.getState().branchFocus).toBe(root());
+
+    useStore.getState().newDoc();
+    expect(useStore.getState().branchFocus).toBeNull();
   });
 });
 

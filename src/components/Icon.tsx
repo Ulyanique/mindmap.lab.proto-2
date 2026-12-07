@@ -45,6 +45,7 @@ const PATHS: Record<string, string[]> = {
     'M14.5 8h.01',
   ],
   shape: ['M12 3l9 9-9 9-9-9z'],
+  focus: ['M12 2v4', 'M12 18v4', 'M2 12h4', 'M18 12h4', 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z'],
   checkbox: ['M4 4h16v16H4z', 'M8 12.5l2.5 2.5L16 9'],
   move: [
     'M12 3v18',

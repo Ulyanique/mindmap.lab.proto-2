@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { cancelFly, useStore } from '../store';
-import { type Doc, descendants, topLevel } from '../lib/model';
+import { type Doc, descendants, focusBranch, topLevel } from '../lib/model';
 import { type Drop, type Layout, type Pt, dropTarget, linkGeom } from '../lib/layout';
 import { HOME, MOD, type View, fitView, zoomAt } from '../lib/view';
 import { FONT_NODE, THEMES } from '../lib/theme';
@@ -59,7 +59,9 @@ export function Canvas({ doc, layout }: Props) {
   const editing = useStore((s) => s.editing);
   const linkFrom = useStore((s) => s.linkFrom);
   const settings = useStore((s) => s.settings);
+  const branchFocus = useStore((s) => s.branchFocus);
   const th = THEMES[settings.theme];
+  const branchSet = branchFocus && doc.nodes[branchFocus] ? focusBranch(doc, branchFocus) : null;
 
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<{ d: number; cx: number; cy: number } | null>(null);
@@ -396,7 +398,10 @@ export function Canvas({ doc, layout }: Props) {
     if (!d || cancelled) return;
     const st = useStore.getState();
     if (d.kind === 'pan') {
-      if (!d.moved) st.select([]);
+      if (!d.moved) {
+        st.select([]);
+        if (st.branchFocus) st.exitBranchFocus();
+      }
     } else if (d.kind === 'node') {
       if (d.moved) {
         const p = toLocal(e);
@@ -496,7 +501,14 @@ export function Canvas({ doc, layout }: Props) {
     >
       <svg className="absolute inset-0 h-full w-full">
         <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
-          <MapGraphic doc={doc} layout={layout} theme={settings.theme} edge={settings.edge} sel={sel} />
+          <MapGraphic
+            doc={doc}
+            layout={layout}
+            theme={settings.theme}
+            edge={settings.edge}
+            sel={sel}
+            branchFocus={branchSet}
+          />
 
           {dv &&
             dv.ids.map((id) => {

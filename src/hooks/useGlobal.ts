@@ -84,6 +84,10 @@ export function useShortcuts(ref: Ref) {
           case 'KeyN':
             st.newDoc();
             break;
+          case 'KeyF':
+            if (st.branchFocus) st.exitBranchFocus();
+            else st.enterBranchFocus();
+            break;
           default:
             handled = false;
         }
@@ -171,7 +175,8 @@ export function useShortcuts(ref: Ref) {
           st.toggleCollapse();
           return;
         case 'Escape':
-          if (st.linkFrom) st.cancelLink();
+          if (st.branchFocus) st.exitBranchFocus();
+          else if (st.linkFrom) st.cancelLink();
           else if (st.sel.length || st.selLink) st.select([]);
           return;
         case 'Home':

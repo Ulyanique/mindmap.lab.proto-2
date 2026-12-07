@@ -1,4 +1,4 @@
-import { fixSel, makeCur } from './helpers';
+import { fixBranchFocus, fixSel, makeCur } from './helpers';
 import type { HistorySlice, Slice } from './types';
 
 /** Undo/redo по документам: у каждой карты свой стек (см. helpers.makeApply). */
@@ -22,6 +22,7 @@ export function createHistorySlice(): Slice<HistorySlice> {
           editing: null,
           linkFrom: null,
           selLink: null,
+          branchFocus: fixBranchFocus(prev, s.branchFocus),
           ...fixSel(prev, s.sel, s.focus),
         });
       },
@@ -36,6 +37,7 @@ export function createHistorySlice(): Slice<HistorySlice> {
           editing: null,
           linkFrom: null,
           selLink: null,
+          branchFocus: fixBranchFocus(next, s.branchFocus),
           ...fixSel(next, s.sel, s.focus),
         });
       },

@@ -9,6 +9,7 @@ import {
   extractTree,
   indentNode,
   insertTree,
+  focusBranch,
   isInside,
   maxDepth,
   moveNode,
@@ -60,6 +61,25 @@ describe('обход дерева', () => {
     expect(isInside(d, a, a1)).toBe(true);
     expect(isInside(d, a, a)).toBe(true);
     expect(isInside(d, a1, a)).toBe(false);
+  });
+
+  it('focusBranch собирает предков, сам узел и потомков — и никого больше', () => {
+    const { d, add } = doc();
+    const a = add(d.root, 'a');
+    const a1 = add(a, 'a1');
+    const a2 = add(a1, 'a2');
+    const b = add(d.root, 'b'); // соседняя ветка — не должна попасть в набор
+    const set = focusBranch(d, a1);
+    expect([...set].sort()).toEqual([a, a1, a2, d.root].sort());
+    expect(set.has(b)).toBe(false);
+  });
+
+  it('focusBranch на корне возвращает весь документ', () => {
+    const { d, add } = doc();
+    const a = add(d.root, 'a');
+    const b = add(d.root, 'b');
+    const set = focusBranch(d, d.root);
+    expect([...set].sort()).toEqual([a, b, d.root].sort());
   });
 
   it('topLevel отбрасывает потомков выбранных узлов', () => {

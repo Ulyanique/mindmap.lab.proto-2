@@ -152,6 +152,14 @@ function nodeMenu(id: string): MenuNode[] {
     items.push(
       action('link', 'Связать с другим узлом', () => s.startLink(), { icon: 'link', keys: `${MOD}+L` }),
     );
+    items.push(
+      action(
+        'focus',
+        s.branchFocus === id ? 'Показать всю карту' : 'Показать только эту ветку',
+        () => (s.branchFocus === id ? s.exitBranchFocus() : s.enterBranchFocus(id)),
+        { icon: 'focus', keys: `${ALT}+F`, checked: s.branchFocus === id },
+      ),
+    );
     items.push(sep());
     if (node.children.length > 0) {
       items.push(
@@ -232,6 +240,11 @@ function canvasMenu(): MenuNode[] {
 
   if (s.clip) items.push(action('paste', 'Вставить', () => s.paste(s.clip!.text), { keys: `${MOD}+V` }));
   items.push(action('select-all', 'Выделить всё', () => s.selectAll(), { keys: `${MOD}+A` }));
+  if (s.branchFocus) {
+    items.push(
+      action('unfocus', 'Показать всю карту', () => s.exitBranchFocus(), { icon: 'focus', keys: 'Esc' }),
+    );
+  }
   items.push(sep());
   items.push(action('fit', 'Вписать в экран', fitToScreen, { icon: 'fit', keys: `${MOD}+0` }));
   items.push(action('zoom-100', 'Масштаб 100%', zoomTo100, { keys: `${MOD}+1` }));

@@ -20,6 +20,7 @@ function reset() {
     clip: null,
     toast: null,
     contextMenu: null,
+    branchFocus: null,
   });
   useStore.getState().addChild();
   useStore.getState().setDraft('первый');
@@ -130,6 +131,26 @@ describe('buildContextMenu — контекст узла', () => {
     const items = buildContextMenu({ kind: 'node', id: root() });
     expect(items.some((it) => it.type === 'submenu' && it.id === 'color')).toBe(true);
     expect(items.some((it) => it.type === 'submenu' && it.id === 'shape')).toBe(true);
+  });
+
+  it('фокус-режим: пункт включает его, повторный клик — выключает', () => {
+    let items = buildContextMenu({ kind: 'node', id: root() });
+    let focus = findAction(items, 'focus');
+    expect(focus?.checked).toBeFalsy();
+    focus!.onRun();
+    expect(useStore.getState().branchFocus).toBe(root());
+
+    items = buildContextMenu({ kind: 'node', id: root() });
+    focus = findAction(items, 'focus');
+    expect(focus?.checked).toBe(true);
+    focus!.onRun();
+    expect(useStore.getState().branchFocus).toBeNull();
+  });
+
+  it('холст предлагает «Показать всю карту», только когда фокус-режим включён', () => {
+    expect(flatIds(buildContextMenu({ kind: 'canvas' }))).not.toContain('unfocus');
+    useStore.setState({ branchFocus: root() });
+    expect(flatIds(buildContextMenu({ kind: 'canvas' }))).toContain('unfocus');
   });
 
   it('выбор цвета в подменю применяет его к узлу', () => {

@@ -22,6 +22,11 @@ export function fixSel(doc: Doc, sel: string[], focus: string | null) {
   return { sel: ids.length ? ids : [f], focus: f };
 }
 
+/** Выключает фокус-режим («показать только эту ветку»), если его узел исчез из документа. */
+export function fixBranchFocus(doc: Doc, branchFocus: string | null) {
+  return branchFocus && doc.nodes[branchFocus] ? branchFocus : null;
+}
+
 /**
  * Единая точка применения изменений документа: кладёт предыдущую версию в
  * историю (если это не «тихая» или пустая правка) и обновляет `updated`.
@@ -37,7 +42,12 @@ export function makeApply(set: Set, get: Get) {
       next === base || opts.silent
         ? s.history
         : { ...s.history, [s.activeId]: { past: [...h.past, base].slice(-MAX_UNDO), future: [] } };
-    set({ docs: { ...s.docs, [s.activeId]: { ...next, updated: Date.now() } }, history, ...opts.extra });
+    set({
+      docs: { ...s.docs, [s.activeId]: { ...next, updated: Date.now() } },
+      history,
+      branchFocus: fixBranchFocus(next, s.branchFocus),
+      ...opts.extra,
+    });
   };
 }
 

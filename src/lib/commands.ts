@@ -85,6 +85,12 @@ export function getCommands(): Command[] {
   add('Вид', 'Приблизить', () => s.zoomBy(1.25), `${MOD}+=`);
   add('Вид', 'Отдалить', () => s.zoomBy(0.8), `${MOD}+−`);
   add('Вид', 'Центрировать на выбранном узле', centerOnFocus);
+  add(
+    'Вид',
+    s.branchFocus ? 'Фокус-режим: выключить' : 'Фокус-режим: показать только эту ветку',
+    () => (s.branchFocus ? s.exitBranchFocus() : s.enterBranchFocus()),
+    `${ALT}+F`,
+  );
   add('Вид', 'Показать до уровня 1', () => s.setExpandDepth(1));
   add('Вид', 'Показать до уровня 2', () => s.setExpandDepth(2));
   add('Вид', 'Показать до уровня 3', () => s.setExpandDepth(3));

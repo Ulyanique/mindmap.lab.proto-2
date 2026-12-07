@@ -50,7 +50,7 @@ src/
   store/                  — состояние (zustand), один стор из слайсов:
     index.ts              — сборка слайсов + автосохранение
     types.ts              — State и типы слайсов (читать первым)
-    helpers.ts             — cur()/apply()/fixSel()/notify(), общие для слайсов
+    helpers.ts             — cur()/apply()/fixSel()/fixBranchFocus()/notify(), общие для слайсов
     persistence.ts         — load/save в localStorage, миграция через sanitizeDoc
     docsSlice.ts            — список карт: создать/открыть/удалить/дублировать/импорт
     historySlice.ts         — undo/redo
@@ -59,9 +59,11 @@ src/
     linksSlice.ts           — произвольные связи между узлами
     clipboardSlice.ts       — copy/cut/paste как outline-текст
     viewSlice.ts            — камера холста (pan/zoom/flyTo)
-    uiSlice.ts              — настройки интерфейса, палитра, справка, тосты, контекстное меню
+    uiSlice.ts              — настройки интерфейса, палитра, справка, тосты, контекстное меню,
+                              фокус-режим (branchFocus/enterBranchFocus/exitBranchFocus)
   lib/
-    model.ts               — типы Doc/MNode, чистые операции над деревом, sanitizeDoc
+    model.ts               — типы Doc/MNode, чистые операции над деревом, sanitizeDoc,
+                              focusBranch (набор id для фокус-режима)
     layout.ts               — измерение текста, раскладка дерева, геометрия рёбер, LayoutCache
     formats.ts               — outline / Markdown / OPML: сериализация и разбор
     io.tsx                    — импорт/экспорт файлов, растеризация SVG→PNG
@@ -214,6 +216,18 @@ AWS_EXECUTION_ENV=AWS_Lambda_nodejs22.x AWS_LAMBDA_FUNCTION_NAME=shot \
   друг друга для узлов первого уровня. Карты для теста собраны через
   реальные действия стора (`newDoc`/`addChild`/`commitEdit`), а не вручную
   собранным `Doc` — тот же приём, что в `contextMenu.test.ts`.
+- Фокус-режим («показать только эту ветку»): `focusBranch` покрыт в
+  `model.test.ts` (набор = предки + потомки, соседняя ветка не попадает;
+  запуск от корня даёт весь документ). Поведение стора — в `store.test.ts`
+  (`enterBranchFocus`/`exitBranchFocus`, уведомление без выбранного узла,
+  автосброс `branchFocus` при удалении узла-цели, при undo за пределы его
+  существования и при переключении карты). Пункт контекстного меню (вкл/
+  выкл с галочкой, пункт «Показать всю карту» на холсте только когда режим
+  активен) — в `contextMenu.test.ts`. Визуальный эффект (затемнение чужих
+  веток, индикатор в статус-баре, все три способа выхода — `Alt+F`/`Escape`/
+  клик по холсту) проверен отдельно вручную через `@sparticuz/chromium` (см.
+  «Визуальная проверка» выше) — тесты выше проверяют только данные/состояние,
+  не сам SVG-рендер.
 
 Правило: добавляешь функцию в `lib/*` или метод в `store/*Slice.ts` — рядом
 добавляешь тест. Баг нашёлся в проде — сначала тест, который его
