@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store';
 import { getCommands } from '../lib/commands';
 import { centerOnFocus } from '../lib/io';
-import { descendants, pathTo } from '../lib/model';
+import { searchNodes } from '../lib/search';
 import { cn } from '../utils/cn';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { Icon } from './Icon';
@@ -17,7 +17,9 @@ interface Item {
 
 export function Palette() {
   const mode = useStore((s) => s.palette);
-  const doc = useStore((s) => s.docs[s.activeId]);
+  const docs = useStore((s) => s.docs);
+  const order = useStore((s) => s.order);
+  const activeId = useStore((s) => s.activeId);
   const [q, setQ] = useState('');
   const [idx, setIdx] = useState(0);
   const listRef = useRef<HTMLUListElement>(null);
@@ -34,31 +36,23 @@ export function Palette() {
         out.push({ key: c.id, group: c.group, label: c.label, hint: c.keys, run: c.run });
     }
     if (mode === 'nodes' || tokens.length) {
-      let n = 0;
-      for (const id of descendants(doc, doc.root)) {
-        const node = doc.nodes[id];
-        if (tokens.length && !match((node.text + ' ' + (node.note ?? '')).toLowerCase())) continue;
-        const p = pathTo(doc, id).slice(0, -1);
+      for (const hit of searchNodes(docs, order, activeId, q)) {
         out.push({
-          key: 'n:' + id,
+          key: 'n:' + hit.docId + ':' + hit.id,
           group: 'Узлы',
-          label: node.text.replace(/\s+/g, ' ') || '…',
-          hint: p.length
-            ? p
-                .map((x) => doc.nodes[x].text.replace(/\s+/g, ' '))
-                .slice(-2)
-                .join(' / ')
-            : undefined,
+          label: hit.label,
+          hint: [hit.mapHint, hit.pathHint].filter(Boolean).join(' › ') || undefined,
           run: () => {
-            useStore.getState().reveal(id);
+            const st = useStore.getState();
+            if (hit.docId !== st.activeId) st.openDoc(hit.docId);
+            st.reveal(hit.id);
             setTimeout(centerOnFocus, 30);
           },
         });
-        if (++n >= 60) break;
       }
     }
     return out;
-  }, [q, cmds, doc, mode]);
+  }, [q, cmds, docs, order, activeId, mode]);
 
   useEffect(() => setIdx(0), [q]);
   useEffect(() => {
@@ -93,7 +87,7 @@ export function Palette() {
             value={q}
             spellCheck={false}
             onChange={(e) => setQ(e.target.value)}
-            placeholder={mode === 'all' ? 'Команда или узел…' : 'Найти узел…'}
+            placeholder={mode === 'all' ? 'Команда или узел…' : 'Найти узел во всех картах…'}
             onKeyDown={(e) => {
               e.stopPropagation();
               if (e.nativeEvent.isComposing) return;

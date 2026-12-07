@@ -70,6 +70,7 @@ src/
     schema.ts                 — версия формата localStorage, runMigrations/MIGRATIONS
     a11y.ts                   — focusablesIn/trapTabKey для фокус-ловушек диалогов
     gestures.ts               — detectSwipe: отличить свайп от неточного drag пальцем
+    search.ts                 — searchNodes: поиск узлов по тексту/заметке сразу по всем картам
     theme.ts, view.ts         — палитра цветов, шрифты, преобразования камеры
   components/              — UI: Canvas (жесты/рендер), MapGraphic (SVG узлов),
                               Toolbar/Sidebar/Inspector/StatusBar/MobileDock (панели),
@@ -207,6 +208,12 @@ AWS_EXECUTION_ENV=AWS_Lambda_nodejs22.x AWS_LAMBDA_FUNCTION_NAME=shot \
   сворачивает узел) проверено отдельно вручную через `@sparticuz/chromium` +
   синтетический touch-ввод по CDP (см. «Визуальная проверка» выше) — здесь
   тестируется только сама функция принятия решения.
+- `search.test.ts` — `searchNodes` (`lib/search.ts`): активная карта имеет
+  приоритет и пустой запрос не выходит за её пределы, расширение на другие
+  карты только когда есть реальный запрос, `mapHint`/`pathHint` не дублируют
+  друг друга для узлов первого уровня. Карты для теста собраны через
+  реальные действия стора (`newDoc`/`addChild`/`commitEdit`), а не вручную
+  собранным `Doc` — тот же приём, что в `contextMenu.test.ts`.
 
 Правило: добавляешь функцию в `lib/*` или метод в `store/*Slice.ts` — рядом
 добавляешь тест. Баг нашёлся в проде — сначала тест, который его
