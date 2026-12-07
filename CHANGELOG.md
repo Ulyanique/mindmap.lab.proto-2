@@ -138,6 +138,21 @@
 
 ### Changed
 
+- **Иконки переведены на `lucide-react`**: `src/components/Icon.tsx` раньше
+  рисовал каждую иконку вручную (массив строк `d` для `<path>`); теперь
+  компонент — тонкая обёртка над готовыми иконками `lucide-react`
+  (`ICONS: Record<IconName, LucideIcon>`). Публичный API не изменился
+  (`<Icon name="x" size={14} />`, тип `IconName`), поэтому ни один из 30+
+  вызовов `<Icon .../>` по всему проекту (`Toolbar`, `Sidebar`, `StatusBar`,
+  `ContextMenu`, `MobileDock`, `lib/contextMenu.ts` и др.) не потребовал
+  правок. Подобраны семантически близкие иконки lucide для каждого из 32
+  прежних имён (например `trash` → `Trash2`, `focus` → `Focus`,
+  `checkbox` → `SquareCheck`); `strokeWidth` выставлен в `1.75` (между
+  прежним «тонким» `1.5` и стандартным для lucide `2`). Проверено сборкой
+  (`dist/index.html` по-прежнему один файл, прирост ~9 kB / ~3 kB gzip —
+  lucide-react подключает только используемые 32 иконки, не весь набор) и
+  визуально в настоящем Chromium (тулбар, сайдбар, статус-бар, контекстное
+  меню с подменю «Цвет»/«Форма»/«Задача» — без ошибок в консоли).
 - **Стор разбит на слайсы**: `src/store.ts` (750 строк, один объект на 60+
   методов) → `src/store/{index,types,helpers,persistence,docsSlice,
 historySlice,selectionSlice,editingSlice,linksSlice,clipboardSlice,

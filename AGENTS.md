@@ -82,7 +82,8 @@ src/
   components/              — UI: Canvas (жесты/рендер), MapGraphic (SVG узлов),
                               Toolbar/Sidebar/Inspector/StatusBar/MobileDock (панели),
                               Palette/Help/ContextMenu/ConfirmDialog (модалки),
-                              ui.tsx (Btn/Seg/Section)
+                              ui.tsx (Btn/Seg/Section), Icon.tsx (обёртка над
+                              lucide-react — см. ниже)
   hooks/
     useGlobal.ts             — глобальные хоткеи, буфер обмена, drag&drop файлов
     useFocusTrap.ts          — фокус-ловушка для модальных диалогов/меню (см. lib/a11y.ts)
@@ -289,6 +290,18 @@ layoutWorkerClient.test.ts` — `warmLayoutCacheAsync` в его синхрон�
   должен получать обычные (не увеличенные) кнопки мышью. Ширина экрана
   (`lg:` и т. п.) управляет только раскладкой панелей (встроены vs
   выезжают поверх), не размером элементов.
+- **`Icon.tsx` — обёртка над `lucide-react`**, не вызывай отдельные иконки
+  lucide (`<Search />` и т. п.) напрямую в компонентах. Всё приложение
+  обращается к иконкам только через `<Icon name="..." size={...} />` и тип
+  `IconName` из `components/Icon.tsx`; сама карта «имя → компонент lucide»
+  (`ICONS`) — единственное место, которое знает про конкретные lucide-иконки.
+  Так имена вроде `focus`/`trash`/`link` остаются стабильным доменным
+  словарём (их используют `lib/contextMenu.ts`, `MobileDock.tsx` как строки),
+  а подобранную под иконку можно поменять в одном месте, не трогая вызовы.
+  Добавляя новое имя — импортируй конкретный компонент из `lucide-react`
+  (не `import * as Icons`, чтобы тройное дерево Vite вырезало неиспользуемые
+  SVG; весь набор lucide — тысячи иконок, но в `dist/index.html` после
+  сборки должны остаться только реально импортированные).
 - **`eslint.config.js` намеренно не включает весь `eslint-plugin-react-hooks`
   `configs.recommended`** — только классические `rules-of-hooks`/
   `exhaustive-deps`. С v7 туда добавлены проверки для React Compiler
