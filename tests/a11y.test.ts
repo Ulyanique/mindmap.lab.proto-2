@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { focusablesIn, trapTabKey } from '../src/lib/a11y';
+import {
+  focusablesIn,
+  isTreeNodeElement,
+  rovingNodeId,
+  shouldSyncTreeFocus,
+  trapTabKey,
+} from '../src/lib/a11y';
 
 function makeDialog() {
   const el = document.createElement('div');
@@ -65,5 +71,43 @@ describe('trapTabKey', () => {
     document.body.appendChild(el);
     expect(trapTabKey(false, el, null)).toBeNull();
     el.remove();
+  });
+});
+
+describe('rovingNodeId', () => {
+  it('возвращает текущий выбранный узел, если он есть', () => {
+    expect(rovingNodeId('n2', 'root')).toBe('n2');
+  });
+
+  it('откатывается на корень, когда ничего не выбрано (focus === null)', () => {
+    expect(rovingNodeId(null, 'root')).toBe('root');
+  });
+});
+
+describe('shouldSyncTreeFocus', () => {
+  const base = { editing: null, palette: null, help: false, confirm: null, contextMenu: null };
+
+  it('true, когда ничего не редактируется и нет открытых оверлеев', () => {
+    expect(shouldSyncTreeFocus(base)).toBe(true);
+  });
+
+  it.each(['editing', 'palette', 'help', 'confirm', 'contextMenu'] as const)(
+    'false, пока активен %s',
+    (key) => {
+      expect(shouldSyncTreeFocus({ ...base, [key]: {} })).toBe(false);
+    },
+  );
+});
+
+describe('isTreeNodeElement', () => {
+  it('true для элемента с data-node', () => {
+    const el = document.createElement('div');
+    el.setAttribute('data-node', 'n1');
+    expect(isTreeNodeElement(el)).toBe(true);
+  });
+
+  it('false для обычного элемента и для null', () => {
+    expect(isTreeNodeElement(document.createElement('button'))).toBe(false);
+    expect(isTreeNodeElement(null)).toBe(false);
   });
 });

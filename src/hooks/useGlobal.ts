@@ -3,6 +3,7 @@ import { useStore } from '../store';
 import { type Doc } from '../lib/model';
 import { type ArrowKey, type Layout, navigate } from '../lib/layout';
 import { centerOnFocus, fitToScreen, importFile, zoomTo100 } from '../lib/io';
+import { isTreeNodeElement } from '../lib/a11y';
 
 type Ref = RefObject<{ doc: Doc; layout: Layout }>;
 
@@ -153,6 +154,13 @@ export function useShortcuts(ref: Ref) {
 
       switch (e.key) {
         case 'Tab':
+          // Tab/Shift+Tab — «дочерний узел»/«понизить уровень» только пока
+          // реальный DOM-фокус уже стоит на узле дерева (см. roving tabindex
+          // в MapGraphic/Canvas.tsx). Иначе мы бы навсегда отобрали у Tab его
+          // обычную роль — войти в карту (на единственный узел с tabIndex=0)
+          // и выйти из неё к остальному интерфейсу — и клавиатурный
+          // пользователь в принципе не смог бы добраться до дерева без мыши.
+          if (!isTreeNodeElement(document.activeElement)) return;
           e.preventDefault();
           if (e.shiftKey) st.outdent();
           else st.addChild();
@@ -178,6 +186,14 @@ export function useShortcuts(ref: Ref) {
           if (st.branchFocus) st.exitBranchFocus();
           else if (st.linkFrom) st.cancelLink();
           else if (st.sel.length || st.selLink) st.select([]);
+          // Ничего не осталось снимать — второй Escape выпускает реальный
+          // DOM-фокус из дерева обратно в остальной интерфейс (Tab/Shift+Tab
+          // на узле — это «дочерний узел»/«понизить уровень», а не переход
+          // фокуса, так что без этого выхода клавиатурой из дерева было бы
+          // не выбраться, см. lib/a11y.ts → isTreeNodeElement).
+          else if (isTreeNodeElement(document.activeElement)) {
+            (document.activeElement as HTMLElement).blur();
+          }
           return;
         case 'Home':
           e.preventDefault();

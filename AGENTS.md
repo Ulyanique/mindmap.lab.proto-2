@@ -75,7 +75,9 @@ src/
     commands.ts               — реестр команд для палитры (Ctrl/⌘+K) и справки
     contextMenu.ts            — buildContextMenu(target): пункты контекстного меню по контексту
     schema.ts                 — версия формата localStorage, runMigrations/MIGRATIONS
-    a11y.ts                   — focusablesIn/trapTabKey для фокус-ловушек диалогов
+    a11y.ts                   — focusablesIn/trapTabKey для фокус-ловушек диалогов;
+                                 rovingNodeId/shouldSyncTreeFocus/isTreeNodeElement
+                                 для roving tabindex по дереву узлов (см. Canvas.tsx)
     gestures.ts               — detectSwipe: отличить свайп от неточного drag пальцем
     search.ts                 — searchNodes: поиск узлов по тексту/заметке сразу по всем картам
     theme.ts, view.ts         — палитра цветов, шрифты, преобразования камеры
@@ -206,7 +208,11 @@ AWS_EXECUTION_ENV=AWS_Lambda_nodejs22.x AWS_LAMBDA_FUNCTION_NAME=shot \
 - `a11y.test.ts` — `focusablesIn`/`trapTabKey` (`lib/a11y.ts`) на реальных
   DOM-узлах jsdom; видимость элементов проверяется через `getComputedStyle`
   (`display`/`visibility`), не `getClientRects` — геометрия в jsdom не
-  считается, тест на ней всегда вернул бы пустой список.
+  считается, тест на ней всегда вернул бы пустой список. Плюс
+  `rovingNodeId`/`shouldSyncTreeFocus`/`isTreeNodeElement` — какой узел
+  получает `tabIndex=0` (текущий фокус карты, иначе корень) и когда можно
+  переносить туда реальный DOM-фокус (не во время редактирования текста/
+  открытого диалога).
 - `schema.test.ts` — `runMigrations`/`migrate` (`lib/schema.ts`): версии без
   поля `schema`, уже-текущая версия, версия новее кода, нет шага для версии.
 - `gestures.test.ts` — `detectSwipe` (`lib/gestures.ts`): пороги дистанции/

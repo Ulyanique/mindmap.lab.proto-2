@@ -49,3 +49,53 @@ export function trapTabKey(
   if (!active || !items.includes(active as HTMLElement)) return shiftKey ? last : first;
   return null;
 }
+
+/**
+ * id узла дерева, который должен быть «роувинг»-элементом (единственный
+ * `tabIndex=0` среди всех `treeitem`, остальные — `-1`, как у нативного
+ * `<ul role="tree">`). Без выделения откатывается на корень — иначе, когда
+ * `sel`/`focus` пусты (после `Escape`/клика по пустому холсту), в дереве не
+ * осталось бы ни одного элемента, достижимого клавишей `Tab`.
+ *
+ * Общая точка для `MapGraphic` (расставляет `tabIndex`) и `Canvas`
+ * (переносит туда реальный DOM-фокус) — обе стороны обязаны совпадать,
+ * иначе фокус физически уедет не на тот узел, которому выставлен `tabIndex=0`.
+ */
+export function rovingNodeId(focus: string | null, root: string): string {
+  return focus ?? root;
+}
+
+/** Часть состояния стора, которая решает, можно ли сейчас трогать DOM-фокус дерева. */
+export interface TreeFocusGate {
+  editing: unknown;
+  palette: unknown;
+  help: unknown;
+  confirm: unknown;
+  contextMenu: unknown;
+}
+
+/**
+ * Можно ли сейчас синхронизировать реальный DOM-фокус холста с «текущим»
+ * узлом (`rovingNodeId`)? `false`, пока открыт редактор текста узла
+ * (`textarea` в `Canvas.tsx` сам управляет своим фокусом) или любой
+ * модальный оверлей (палитра команд, справка, диалог подтверждения,
+ * контекстное меню — у них свой focus-trap, см. `useFocusTrap`/`trapTabKey`
+ * выше). Иначе мы бы выдёргивали фокус из-под них на каждое изменение
+ * выделения в сторе.
+ */
+export function shouldSyncTreeFocus(s: TreeFocusGate): boolean {
+  return !s.editing && !s.palette && !s.help && !s.confirm && !s.contextMenu;
+}
+
+/**
+ * `true`, если `el` — один из узлов карты (`data-node`, см. `Canvas.tsx`/
+ * `MapGraphic.tsx`). Используется, чтобы `Escape` без выделения мог убрать
+ * реальный DOM-фокус из дерева обратно в остальной интерфейс: раз узлы
+ * теперь настоящие `tabIndex` цели (roving tabindex, см. `rovingNodeId`),
+ * `Tab`/`Shift+Tab` на них намеренно означают «дочерний узел»/«понизить
+ * уровень», а не переход фокуса — без этого выхода клавиатурный пользователь
+ * не смог бы вообще покинуть дерево без мыши (ловушка фокуса, WCAG 2.1.2).
+ */
+export function isTreeNodeElement(el: Element | null): boolean {
+  return !!el && el.hasAttribute('data-node');
+}

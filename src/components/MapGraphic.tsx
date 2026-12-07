@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { type Doc } from '../lib/model';
 import { type Box, type EdgeStyle, type Layout, anchorY, edgePath, linkGeom } from '../lib/layout';
 import { FONT_NODE, FONT_UI, THEMES, type ThemeName, colorOf } from '../lib/theme';
+import { rovingNodeId } from '../lib/a11y';
 
 /** Непрозрачность затемнённых узлов/рёбер в фокус-режиме («показать только эту ветку»). */
 export const DIM_OPACITY = 0.16;
@@ -15,10 +16,17 @@ interface NodeProps {
   selected?: boolean;
   /** `true` — узел вне текущей ветки фокус-режима, затемнить, не убирая из раскладки. */
   dimmed?: boolean;
+  /**
+   * `true` — это «роувинг»-узел (см. `rovingNodeId`/`shouldSyncTreeFocus` в
+   * `lib/a11y.ts`): единственный `treeitem` с `tabIndex=0`, на него реально
+   * переносит DOM-фокус `Canvas.tsx` при навигации стрелками/клике — как у
+   * нативного `<ul role="tree">`, а не только `aria-selected` без фокуса.
+   */
+  current?: boolean;
 }
 
 /** Один узел. Используется и на холсте, и в экспорте, и как «призрак» при перетаскивании. */
-export function NodeShape({ b, theme, exporting, label, selected, dimmed }: NodeProps) {
+export function NodeShape({ b, theme, exporting, label, selected, dimmed, current }: NodeProps) {
   const th = THEMES[theme];
   const col = colorOf(b.color, theme);
   const fill = b.shape === 'fill';
@@ -50,6 +58,7 @@ export function NodeShape({ b, theme, exporting, label, selected, dimmed }: Node
       aria-selected={exporting ? undefined : selected}
       aria-expanded={exporting || !b.kids ? undefined : !b.collapsed}
       aria-label={exporting ? undefined : label}
+      tabIndex={exporting ? undefined : current ? 0 : -1}
       opacity={dimmed ? DIM_OPACITY : undefined}
     >
       {!exporting && <rect x={b.x} y={b.y} width={b.w} height={b.h} fill="transparent" />}
@@ -158,6 +167,12 @@ interface Props {
   /** Текущее выделение — для `aria-selected` на узлах (см. NodeShape). */
   sel?: string[];
   /**
+   * «Якорь» клавиатурной навигации (`store.focus`) — узел, на который
+   * реально переносится DOM-фокус (см. `NodeShape.current`/`rovingNodeId`).
+   * `undefined`/`null` (ничего не выделено) откатывается на корень карты.
+   */
+  focusId?: string | null;
+  /**
    * Набор id, оставшихся в фокусе («показать только эту ветку»): узел,
    * его предки и потомки. Всё, чего нет в наборе, рисуется затемнённым —
    * `undefined`/`null` означает, что фокус-режим выключен (ничего не дим).
@@ -172,10 +187,12 @@ export const MapGraphic = memo(function MapGraphic({
   edge,
   exporting,
   sel,
+  focusId,
   branchFocus,
 }: Props) {
   const th = THEMES[theme];
   const { boxes, order } = layout;
+  const rovingId = rovingNodeId(focusId ?? null, doc.root);
   const dim = (id: string) => !!branchFocus && !branchFocus.has(id);
   return (
     <g role={exporting ? undefined : 'tree'} aria-label={exporting ? undefined : 'Карта разума'}>
@@ -224,6 +241,7 @@ export const MapGraphic = memo(function MapGraphic({
           label={exporting ? undefined : doc.nodes[id]?.text.replace(/\s+/g, ' ').trim() || 'Пустой узел'}
           selected={!exporting && sel?.includes(id)}
           dimmed={dim(id)}
+          current={!exporting && id === rovingId}
         />
       ))}
     </g>

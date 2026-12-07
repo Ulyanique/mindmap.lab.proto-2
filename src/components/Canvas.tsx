@@ -5,6 +5,7 @@ import { type Drop, type Layout, type Pt, dropTarget, linkGeom } from '../lib/la
 import { HOME, MOD, type View, fitView, zoomAt } from '../lib/view';
 import { FONT_NODE, THEMES } from '../lib/theme';
 import { detectSwipe } from '../lib/gestures';
+import { rovingNodeId, shouldSyncTreeFocus } from '../lib/a11y';
 import { MapGraphic, NodeShape } from './MapGraphic';
 
 interface Props {
@@ -60,6 +61,10 @@ export function Canvas({ doc, layout }: Props) {
   const linkFrom = useStore((s) => s.linkFrom);
   const settings = useStore((s) => s.settings);
   const branchFocus = useStore((s) => s.branchFocus);
+  const palette = useStore((s) => s.palette);
+  const help = useStore((s) => s.help);
+  const confirm = useStore((s) => s.confirm);
+  const contextMenu = useStore((s) => s.contextMenu);
   const th = THEMES[settings.theme];
   const branchSet = branchFocus && doc.nodes[branchFocus] ? focusBranch(doc, branchFocus) : null;
 
@@ -142,6 +147,36 @@ export function Canvas({ doc, layout }: Props) {
     if (editing.caret === 'all') ta.select();
     else ta.setSelectionRange(ta.value.length, ta.value.length);
   }, [editing?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /**
+   * ---------- реальный DOM-фокус на «текущем» узле дерева (roving tabindex) ----------
+   * Как у нативного `<ul role="tree">`: ровно один `treeitem` имеет
+   * `tabIndex=0` (см. `MapGraphic`/`rovingNodeId`), и при навигации стрелками
+   * или клике по узлу (оба меняют `store.focus`), либо при выходе из
+   * редактора/диалога (`shouldSyncTreeFocus` становится снова `true`) мы
+   * переносим туда реальный фокус браузера — иначе скринридер не объявляет
+   * переход между узлами, он лишь видит `aria-selected`, не связанный с
+   * фокусом (см. ROADMAP). Не трогаем фокус на первом рендере (иначе
+   * загрузка страницы сама уводила бы фокус с начала документа в карту без
+   * действия пользователя).
+   *
+   * `syncKey` сравнивается с предыдущим значением вместо флага «первый ли
+   * это вызов» — эффект с такими же зависимостями на монтировании в dev-React
+   * (`<StrictMode>`) вызывается дважды (mount → cleanup → mount), и флаг,
+   * выставленный первым вызовом, не сбросился бы ко второму; сравнение же
+   * значений идемпотентно при повторном вызове с теми же входами.
+   */
+  const gateOpen = shouldSyncTreeFocus({ editing, palette, help, confirm, contextMenu });
+  const syncKey = `${focus ?? ''}|${gateOpen}`;
+  const prevSyncKey = useRef(syncKey);
+  useEffect(() => {
+    if (syncKey === prevSyncKey.current) return;
+    prevSyncKey.current = syncKey;
+    if (!focus || !gateOpen) return;
+    const id = rovingNodeId(focus, doc.root);
+    const el = wrap.current?.querySelector<SVGGElement>(`[data-node="${CSS.escape(id)}"]`);
+    if (el && document.activeElement !== el) el.focus({ preventScroll: true });
+  }, [syncKey, focus, gateOpen, doc.root]);
 
   useEffect(() => {
     if (!linkFrom) setPtr(null);
@@ -507,6 +542,7 @@ export function Canvas({ doc, layout }: Props) {
             theme={settings.theme}
             edge={settings.edge}
             sel={sel}
+            focusId={focus}
             branchFocus={branchSet}
           />
 
