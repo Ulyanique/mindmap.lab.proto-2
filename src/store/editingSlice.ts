@@ -199,7 +199,8 @@ export function createEditingSlice(): Slice<EditingSlice> {
         let extra: Partial<State> = {};
         if (collapse) {
           const vis = new Set(visibleIds(next));
-          const hiddenBy = s.focus && !vis.has(s.focus) ? ids.find((i) => isInside(doc, i, s.focus!)) : undefined;
+          const hiddenBy =
+            s.focus && !vis.has(s.focus) ? ids.find((i) => isInside(doc, i, s.focus!)) : undefined;
           const sel = s.sel.filter((i) => vis.has(i));
           if (hiddenBy) extra = { sel: [hiddenBy], focus: hiddenBy };
           else if (sel.length !== s.sel.length) extra = { sel: sel.length ? sel : [ids[0]] };
@@ -212,7 +213,9 @@ export function createEditingSlice(): Slice<EditingSlice> {
         const vis = new Set(visibleIds(next));
         const s = get();
         const sel = s.sel.filter((i) => vis.has(i));
-        apply(next, { extra: { sel: sel.length ? sel : [doc.root], focus: sel.length ? s.focus : doc.root } });
+        apply(next, {
+          extra: { sel: sel.length ? sel : [doc.root], focus: sel.length ? s.focus : doc.root },
+        });
       },
       reveal: (id) => {
         const doc = cur();

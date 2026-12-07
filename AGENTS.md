@@ -31,9 +31,12 @@ Tailwind 4 + Zustand 5, собирается в один файл `dist/index.ht
 5. **Любое изменение в `lib/*.ts` или в `store/*` сопровождается тестом**
    в `tests/`. Это чистые функции/слайсы — тестировать их дешевле, чем
    потом вручную проверять каждый сценарий руками.
-6. **Перед коммитом:** `npm run typecheck && npm test && npm run build`
+6. **Перед коммитом:** `npm run typecheck && npm run lint && npm run build`
    должны быть зелёными. `npm run build` сам прогоняет тайпчек и тесты —
-   если он прошёл, можно коммитить.
+   если он прошёл и `lint` молчит, можно коммитить. Стиль (отступы, кавычки,
+   точки с запятой) закреплён `prettier` — `npm run format` приводит файл
+   к единому виду перед коммитом, `npm run format:check` проверяет без правки
+   (так и запускается в CI).
 7. **`.github/workflows/*.yml` не трогать напрямую**, если у тебя нет прав
    `workflows` на токене — GitHub отклонит пуш. Правь
    `.github/workflows-updates/ci.yml` (та же заготовка, другой путь,
@@ -56,18 +59,23 @@ src/
     linksSlice.ts           — произвольные связи между узлами
     clipboardSlice.ts       — copy/cut/paste как outline-текст
     viewSlice.ts            — камера холста (pan/zoom/flyTo)
-    uiSlice.ts              — настройки интерфейса, палитра, справка, тосты
+    uiSlice.ts              — настройки интерфейса, палитра, справка, тосты, контекстное меню
   lib/
     model.ts               — типы Doc/MNode, чистые операции над деревом, sanitizeDoc
     layout.ts               — измерение текста, раскладка дерева, геометрия рёбер, LayoutCache
     formats.ts               — outline / Markdown / OPML: сериализация и разбор
     io.tsx                    — импорт/экспорт файлов, растеризация SVG→PNG
     commands.ts               — реестр команд для палитры (Ctrl/⌘+K) и справки
+    contextMenu.ts            — buildContextMenu(target): пункты контекстного меню по контексту
+    schema.ts                 — версия формата localStorage, runMigrations/MIGRATIONS
+    a11y.ts                   — focusablesIn/trapTabKey для фокус-ловушек диалогов
     theme.ts, view.ts         — палитра цветов, шрифты, преобразования камеры
   components/              — UI: Canvas (жесты/рендер), MapGraphic (SVG узлов),
                               Toolbar/Sidebar/Inspector/StatusBar/MobileDock (панели),
-                              Palette/Help (модалки), ui.tsx (Btn/Seg/Section — общие примитивы)
-  hooks/useGlobal.ts       — глобальные хоткеи, буфер обмена, drag&drop файлов
+                              Palette/Help/ContextMenu (модалки), ui.tsx (Btn/Seg/Section)
+  hooks/
+    useGlobal.ts             — глобальные хоткеи, буфер обмена, drag&drop файлов
+    useFocusTrap.ts          — фокус-ловушка для модальных диалогов/меню (см. lib/a11y.ts)
 tests/                     — vitest; см. «Тесты» ниже
 docs/analysis.md           — разбор архитектуры и история решений (обновляется, не статика)
 .github/workflows-updates/ — заготовки CI (см. правило 7 выше)
@@ -81,6 +89,9 @@ npm run dev          # http://localhost:5173, HMR
 npm test             # vitest run — быстрее, чем build
 npm run test:watch   # vitest в watch-режиме при правке lib/*
 npm run typecheck    # tsc --noEmit отдельно от тестов
+npm run lint         # eslint . (flat config, eslint.config.js)
+npm run format       # prettier --write . — привести стиль к единому виду
+npm run format:check # prettier --check . — без правки (так и в CI)
 npm run build        # typecheck + test + vite build → dist/index.html
 npm run preview      # собранный dist локально
 ```
@@ -101,6 +112,14 @@ Node.js 20+ (см. `engines` в `package.json`; CI использует 22).
   `HTMLCanvasElement.prototype.getContext` детерминированным стабом
   (`measureText` ~ длина строки) через `vi.spyOn` в `beforeAll` — если
   пишешь новый тест на `layout.ts`, скопируй этот паттерн.
+- `contextMenu.test.ts` — `buildContextMenu(target)`: какие пункты видны в
+  каком контексте (узел/группа/связь/холст), а не рендер компонента.
+- `a11y.test.ts` — `focusablesIn`/`trapTabKey` (`lib/a11y.ts`) на реальных
+  DOM-узлах jsdom; видимость элементов проверяется через `getComputedStyle`
+  (`display`/`visibility`), не `getClientRects` — геометрия в jsdom не
+  считается, тест на ней всегда вернул бы пустой список.
+- `schema.test.ts` — `runMigrations`/`migrate` (`lib/schema.ts`): версии без
+  поля `schema`, уже-текущая версия, версия новее кода, нет шага для версии.
 
 Правило: добавляешь функцию в `lib/*` или метод в `store/*Slice.ts` — рядом
 добавляешь тест. Баг нашёлся в проде — сначала тест, который его
@@ -124,6 +143,15 @@ Node.js 20+ (см. `engines` в `package.json`; CI использует 22).
   должен получать обычные (не увеличенные) кнопки мышью. Ширина экрана
   (`lg:` и т. п.) управляет только раскладкой панелей (встроены vs
   выезжают поверх), не размером элементов.
+- **`eslint.config.js` намеренно не включает весь `eslint-plugin-react-hooks`
+  `configs.recommended`** — только классические `rules-of-hooks`/
+  `exhaustive-deps`. С v7 туда добавлены проверки для React Compiler
+  (`react-hooks/refs`, `react-hooks/set-state-in-effect`), которые ругаются на
+  намеренные паттерны проекта (ref с «последним» значением в `Canvas.tsx`/
+  `App.tsx` для обработчиков указателя без лишних ре-рендеров, синхронизация
+  локального состояния формы с пропом в `Inspector.tsx`). Не включай их
+  обратно без переписывания этих мест — переписывание ради линтера рискует
+  регрессией в hot path рендера холста.
 - **Zustand-слайсы видят друг друга через `get()`.** Метод одного слайса
   может вызвать `get().commitEdit()`/`get().notify()`, даже если они
   определены в другом файле — это нормально и так задумано (см.

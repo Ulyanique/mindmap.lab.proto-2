@@ -79,10 +79,18 @@ export function Sidebar() {
                   </button>
                 ) : (
                   <>
-                    <Btn title="Дублировать" onClick={() => duplicateDoc(id)} className="h-6 min-w-6 coarse:h-10 coarse:min-w-10">
+                    <Btn
+                      title="Дублировать"
+                      onClick={() => duplicateDoc(id)}
+                      className="h-6 min-w-6 coarse:h-10 coarse:min-w-10"
+                    >
                       <Icon name="copy" size={13} />
                     </Btn>
-                    <Btn title="Удалить" onClick={() => setConfirm(id)} className="h-6 min-w-6 coarse:h-10 coarse:min-w-10">
+                    <Btn
+                      title="Удалить"
+                      onClick={() => setConfirm(id)}
+                      className="h-6 min-w-6 coarse:h-10 coarse:min-w-10"
+                    >
                       <Icon name="trash" size={13} />
                     </Btn>
                   </>

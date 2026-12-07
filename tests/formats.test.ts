@@ -27,7 +27,13 @@ describe('toOutline / parseOutline', () => {
 
   it('берёт поддерево, когда передан не корень', () => {
     const doc = docFromTrees([
-      { text: 'r', children: [{ text: 'a', children: [{ text: 'a1', children: [] }] }, { text: 'b', children: [] }] },
+      {
+        text: 'r',
+        children: [
+          { text: 'a', children: [{ text: 'a1', children: [] }] },
+          { text: 'b', children: [] },
+        ],
+      },
     ]);
     const child = doc.nodes[doc.root].children[0];
     expect(toOutline(doc, [child])).toBe('a\n\ta1');
@@ -40,14 +46,23 @@ describe('toOutline / parseOutline', () => {
 
   it('понимает табы, отступы, маркеры списков и нумерацию', () => {
     const trees = parseOutline(
-      outline('Корень', '\t- пункт 1', '\t\t* подпункт', '\t\t1. нумерованный', '\t\t• буллет', '\t- пункт 2'),
+      outline(
+        'Корень',
+        '\t- пункт 1',
+        '\t\t* подпункт',
+        '\t\t1. нумерованный',
+        '\t\t• буллет',
+        '\t- пункт 2',
+      ),
     );
     expect(trees[0].children.map((c) => c.text)).toEqual(['пункт 1', 'пункт 2']);
     expect(trees[0].children[0].children.map((c) => c.text)).toEqual(['подпункт', 'нумерованный', 'буллет']);
   });
 
   it('понимает Markdown-заголовки как уровни', () => {
-    const trees = parseOutline(outline('# Глава', 'текст без маркера', '## Раздел', 'ещё текст', '# Вторая глава'));
+    const trees = parseOutline(
+      outline('# Глава', 'текст без маркера', '## Раздел', 'ещё текст', '# Вторая глава'),
+    );
     expect(trees.map((t) => t.text)).toEqual(['Глава', 'Вторая глава']);
     expect(trees[0].children.map((c) => c.text)).toEqual(['текст без маркера', 'Раздел']);
     expect(trees[0].children[1].children.map((c) => c.text)).toEqual(['ещё текст']);

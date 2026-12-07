@@ -64,7 +64,15 @@ export function Seg<T extends string>({ value, options, onChange }: SegProps<T>)
   );
 }
 
-export function Section({ label, children, right }: { label: string; children: ReactNode; right?: ReactNode }) {
+export function Section({
+  label,
+  children,
+  right,
+}: {
+  label: string;
+  children: ReactNode;
+  right?: ReactNode;
+}) {
   return (
     <section className="border-b border-line p-3">
       <div className="mb-2 flex items-center justify-between text-[10px] tracking-[0.16em] text-mute uppercase">

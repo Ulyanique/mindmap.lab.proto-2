@@ -17,7 +17,9 @@ export function fitView(
   pad = 64,
 ): View {
   pad = Math.min(pad, Math.min(vp.w, vp.h) * 0.08);
-  const k = clampK(Math.min(maxK, (vp.w - pad * 2) / Math.max(1, bounds.w), (vp.h - pad * 2) / Math.max(1, bounds.h)));
+  const k = clampK(
+    Math.min(maxK, (vp.w - pad * 2) / Math.max(1, bounds.w), (vp.h - pad * 2) / Math.max(1, bounds.h)),
+  );
   return {
     k,
     x: vp.w / 2 - (bounds.x + bounds.w / 2) * k,

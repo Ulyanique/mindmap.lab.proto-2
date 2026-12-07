@@ -1,4 +1,5 @@
 import { sanitizeDoc, type Doc } from '../lib/model';
+import { CURRENT_SCHEMA, migrate } from '../lib/schema';
 import type { Persisted, Settings, State } from './types';
 import type { StoreApi } from 'zustand';
 
@@ -9,14 +10,14 @@ export function load(): Persisted | null {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return null;
-    const p = JSON.parse(raw);
+    const p = migrate(JSON.parse(raw));
     const docs = (Array.isArray(p.docs) ? p.docs : []).map(sanitizeDoc).filter(Boolean) as Doc[];
     if (!docs.length) return null;
     return {
       docs,
-      activeId: docs.some((d) => d.id === p.activeId) ? p.activeId : docs[0].id,
-      views: p.views && typeof p.views === 'object' ? p.views : {},
-      settings: p.settings && typeof p.settings === 'object' ? p.settings : {},
+      activeId: docs.some((d) => d.id === p.activeId) ? (p.activeId as string) : docs[0].id,
+      views: p.views && typeof p.views === 'object' ? (p.views as Persisted['views']) : {},
+      settings: p.settings && typeof p.settings === 'object' ? (p.settings as Partial<Settings>) : {},
     };
   } catch {
     return null;
@@ -39,6 +40,7 @@ function save(store: StoreApi<State>) {
   const s = store.getState();
   try {
     const data: Persisted = {
+      schema: CURRENT_SCHEMA,
       docs: s.order.map((id) => s.docs[id]),
       activeId: s.activeId,
       views: s.views,

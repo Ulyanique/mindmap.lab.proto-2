@@ -133,7 +133,13 @@ describe('правки дерева (чистые функции)', () => {
     const a = add(d.root, 'a');
     const a1 = add(a, 'a1');
     const b = add(d.root, 'b');
-    const withLinks = { ...d, links: [{ id: 'l1', from: a1, to: b }, { id: 'l2', from: d.root, to: b }] };
+    const withLinks = {
+      ...d,
+      links: [
+        { id: 'l1', from: a1, to: b },
+        { id: 'l2', from: d.root, to: b },
+      ],
+    };
     const next = removeNodes(withLinks, [a]);
     expect(next.nodes[a]).toBeUndefined();
     expect(next.nodes[a1]).toBeUndefined();
@@ -254,7 +260,13 @@ describe('поддеревья и буфер', () => {
     expect(single.nodes[single.root].text).toBe('Идея');
     expect(single.nodes[single.root].children).toHaveLength(1);
 
-    const many = docFromTrees([{ text: 'A', children: [] }, { text: 'B', children: [] }], 'Заголовок');
+    const many = docFromTrees(
+      [
+        { text: 'A', children: [] },
+        { text: 'B', children: [] },
+      ],
+      'Заголовок',
+    );
     expect(many.nodes[many.root].text).toBe('Заголовок');
     expect(many.nodes[many.root].children.map((c) => many.nodes[c].text)).toEqual(['A', 'B']);
   });

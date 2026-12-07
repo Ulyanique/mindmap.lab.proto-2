@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 @custom-variant dark (&:where(.dark, .dark *));
 /* Сенсорный ввод (палец, стилус) — не экран по ширине, а конкретно точность указателя.
@@ -43,7 +43,7 @@
     overflow: hidden;
     background: var(--paper);
     color: var(--ink);
-    font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, 'Liberation Mono', monospace;
     font-size: 12px;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;

@@ -249,7 +249,9 @@ export function setDepth(doc: Doc, n: number): Doc {
 }
 
 export function expandPath(doc: Doc, id: string): Doc {
-  const anc = pathTo(doc, id).slice(0, -1).filter((a) => doc.nodes[a].collapsed);
+  const anc = pathTo(doc, id)
+    .slice(0, -1)
+    .filter((a) => doc.nodes[a].collapsed);
   return anc.length ? patchNodes(doc, anc, { collapsed: false }) : doc;
 }
 
@@ -293,7 +295,13 @@ export function docFromTrees(trees: Tree[], fallbackTitle = 'Импорт'): Doc
   let out = d;
   if (trees.length === 1) {
     const t = trees[0];
-    out = patchNodes(out, [d.root], { text: t.text, note: t.note, color: t.color, shape: t.shape, task: t.task });
+    out = patchNodes(out, [d.root], {
+      text: t.text,
+      note: t.note,
+      color: t.color,
+      shape: t.shape,
+      task: t.task,
+    });
     for (const c of t.children) out = insertTree(out, d.root, c).doc;
   } else {
     for (const t of trees) out = insertTree(out, d.root, t).doc;
@@ -303,7 +311,8 @@ export function docFromTrees(trees: Tree[], fallbackTitle = 'Импорт'): Doc
 
 /* ---------- валидация импортируемых данных ---------- */
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+export const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
 
 const SHAPES: Shape[] = ['auto', 'none', 'line', 'box', 'fill'];
 const LAYOUTS: LayoutMode[] = ['right', 'both', 'down'];
@@ -345,7 +354,11 @@ export function sanitizeDoc(raw: unknown): Doc | null {
   const links: Link[] = (Array.isArray(raw.links) ? raw.links : [])
     .filter((l): l is Record<string, unknown> => isRecord(l) && typeof l.from === 'string' && !!nodes[l.from])
     .filter((l) => typeof l.to === 'string' && !!nodes[l.to] && l.from !== l.to)
-    .map((l) => ({ id: typeof l.id === 'string' ? l.id : uid(), from: l.from as string, to: l.to as string }));
+    .map((l) => ({
+      id: typeof l.id === 'string' ? l.id : uid(),
+      from: l.from as string,
+      to: l.to as string,
+    }));
 
   const now = Date.now();
   return {
@@ -353,7 +366,10 @@ export function sanitizeDoc(raw: unknown): Doc | null {
     root: rootId,
     nodes,
     links,
-    layout: typeof raw.layout === 'string' && LAYOUTS.includes(raw.layout as LayoutMode) ? (raw.layout as LayoutMode) : 'both',
+    layout:
+      typeof raw.layout === 'string' && LAYOUTS.includes(raw.layout as LayoutMode)
+        ? (raw.layout as LayoutMode)
+        : 'both',
     created: typeof raw.created === 'number' ? raw.created : now,
     updated: typeof raw.updated === 'number' ? raw.updated : now,
   };

@@ -18,7 +18,13 @@ export function MobileDock() {
   const items: { key: string; title: string; icon: IconName; disabled?: boolean; onClick: () => void }[] = [
     { key: 'undo', title: 'Отменить', icon: 'undo', disabled: !canUndo, onClick: () => st().undo() },
     { key: 'add', title: 'Добавить узел', icon: 'plus', onClick: () => st().addChild() },
-    { key: 'delete', title: 'Удалить', icon: 'trash', disabled: !hasSel || isRoot, onClick: () => st().deleteSel() },
+    {
+      key: 'delete',
+      title: 'Удалить',
+      icon: 'trash',
+      disabled: !hasSel || isRoot,
+      onClick: () => st().deleteSel(),
+    },
     { key: 'redo', title: 'Повторить', icon: 'redo', disabled: !canRedo, onClick: () => st().redo() },
     { key: 'more', title: 'Все команды', icon: 'command', onClick: () => st().openPalette('all') },
   ];

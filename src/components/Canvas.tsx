@@ -142,7 +142,7 @@ export function Canvas({ doc, layout }: Props) {
     if (!linkFrom) setPtr(null);
   }, [linkFrom]);
 
-  useEffect(() => clearLongPress, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => clearLongPress, []);
 
   /* ---------- указатель ---------- */
   const toLocal = (e: { clientX: number; clientY: number }) => {
@@ -302,7 +302,10 @@ export function Canvas({ doc, layout }: Props) {
 
   const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const st = useStore.getState();
-    if (longPress.current && Math.hypot(e.clientX - longPress.current.x, e.clientY - longPress.current.y) > 10) {
+    if (
+      longPress.current &&
+      Math.hypot(e.clientX - longPress.current.x, e.clientY - longPress.current.y) > 10
+    ) {
       clearLongPress();
     }
     if (pointers.current.has(e.pointerId)) {
@@ -443,6 +446,9 @@ export function Canvas({ doc, layout }: Props) {
     <div
       ref={wrap}
       tabIndex={-1}
+      role="application"
+      aria-roledescription="карта разума"
+      aria-label="Холст карты разума"
       className={`absolute inset-0 touch-none overflow-hidden outline-none select-none ${
         panning ? 'cursor-grabbing' : linkFrom ? 'cursor-crosshair' : 'cursor-default'
       }`}
@@ -463,7 +469,7 @@ export function Canvas({ doc, layout }: Props) {
     >
       <svg className="absolute inset-0 h-full w-full">
         <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
-          <MapGraphic doc={doc} layout={layout} theme={settings.theme} edge={settings.edge} />
+          <MapGraphic doc={doc} layout={layout} theme={settings.theme} edge={settings.edge} sel={sel} />
 
           {dv &&
             dv.ids.map((id) => {

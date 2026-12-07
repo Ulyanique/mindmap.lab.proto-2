@@ -43,15 +43,25 @@
 Цель: интерфейс одинаково удобен с клавиатурой, мышью, пальцем и
 скринридером; код не боится роста.
 
-- ⏳ **a11y**: `role="tree"`/`role="treeitem"` на узлах карты, `aria-selected`,
-  `aria-expanded` для свёрнутых веток; `role="dialog"` + `aria-modal` +
-  focus-trap в `Palette`/`Help`; видимый фокус-контур на самом холсте (сейчас
-  выделение только визуальное, не объявляется ассистивным технологиям).
-- ⏳ ESLint + `prettier` (`@typescript-eslint`, `eslint-plugin-react-hooks`) —
-  сейчас типы проверяет только `tsc`, стиль нигде не закреплён формально.
-- ⏳ Схема `localStorage` получает поле `schema`/версию и явную функцию
-  миграции в `src/store/persistence.ts` (сейчас `sanitizeDoc` неявно терпит
-  старые поля, но нет механизма «применить шаг миграции N→N+1»).
+- 🔄 **a11y**: `role="tree"`/`role="treeitem"` на узлах карты, `aria-selected`,
+  `aria-expanded` для свёрнутых веток, `aria-level`/`aria-label` с текстом
+  узла — сделано (`MapGraphic.tsx`); `role="dialog"` + `aria-modal` +
+  focus-trap в `Palette`/`Help`/`ContextMenu` — сделано (`src/lib/a11y.ts`,
+  `src/hooks/useFocusTrap.ts`); `role="status"` + `aria-live` для тостов —
+  сделано (`App.tsx`). Не сделано: реальная клавиатурная навигация по дереву
+  (стрелки сейчас двигают выделение глобальным хоткеем, а не переносят DOM-
+  фокус между узлами — скринридер не объявляет переход между ними так, как
+  это делает нативный `<ul role="tree">`; нужна отдельная модель фокуса,
+  см. следующий пункт).
+- ✅ ESLint + `prettier` (`@typescript-eslint`, `eslint-plugin-react-hooks`,
+  flat config `eslint.config.js`) — `npm run lint`/`format`/`format:check`,
+  весь существующий код приведён к единому стилю, CI-заготовка их запускает.
+- ✅ Схема `localStorage` получает поле `schema`/версию и явную функцию
+  миграции — `src/lib/schema.ts` (`runMigrations`/`MIGRATIONS`), подключена
+  в `load()` (`src/store/persistence.ts`); `save()` всегда пишет текущую
+  версию. Пока зарегистрирована одна тождественная миграция 0→1 (формат не
+  менялся, только появилось поле) — механизм готов для реального шага N→N+1,
+  когда формат действительно изменится (например, Этап 2).
 - ⏳ Замена `window.confirm` (в `lib/commands.ts`) на единый компонент
   подтверждения — уже есть инлайн-паттерн в `Sidebar`, расширить на все
   деструктивные действия.

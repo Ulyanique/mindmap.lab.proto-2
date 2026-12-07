@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useStore } from '../store';
 import { buildContextMenu, type MenuNode } from '../lib/contextMenu';
 import { cn } from '../utils/cn';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 import { Icon, type IconName } from './Icon';
 
 const MENU_W = 236;
@@ -13,15 +14,7 @@ function clamp(x: number, y: number, w: number, h: number, m = 6) {
   return { x: cx, y: cy };
 }
 
-function MenuList({
-  items,
-  onDone,
-  depth,
-}: {
-  items: MenuNode[];
-  onDone: () => void;
-  depth: number;
-}) {
+function MenuList({ items, onDone, depth }: { items: MenuNode[]; onDone: () => void; depth: number }) {
   const [openSub, setOpenSub] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -84,7 +77,10 @@ function MenuList({
             )}
           >
             {it.swatch ? (
-              <span className="h-3 w-3 shrink-0 rounded-full border border-ink/30" style={{ background: it.swatch }} />
+              <span
+                className="h-3 w-3 shrink-0 rounded-full border border-ink/30"
+                style={{ background: it.swatch }}
+              />
             ) : it.icon ? (
               <Icon name={it.icon as IconName} size={14} />
             ) : (
@@ -105,6 +101,7 @@ export function ContextMenu() {
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const outerRef = useRef<HTMLDivElement>(null);
   const close = () => useStore.getState().closeContextMenu();
+  useFocusTrap(outerRef, !!menu);
 
   // Повторно считаем пункты при каждом открытии/изменении состояния документа,
   // чтобы список отражал актуальный контекст (выбор, буфер обмена, история).
@@ -127,7 +124,7 @@ export function ContextMenu() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [menu]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [menu]);
 
   if (!menu || items.length === 0) return null;
 

@@ -14,10 +14,16 @@ export function Toolbar() {
 
   return (
     <header className="flex min-h-10 coarse:min-h-14 shrink-0 items-center gap-0.5 border-b border-line px-2 [padding-top:env(safe-area-inset-top)]">
-      <Btn title={`Карты (${ALT}+1)`} active={settings.sidebar} onClick={() => set('sidebar', !settings.sidebar)}>
+      <Btn
+        title={`Карты (${ALT}+1)`}
+        active={settings.sidebar}
+        onClick={() => set('sidebar', !settings.sidebar)}
+      >
         <Icon name="sidebar" />
       </Btn>
-      <span className="hidden px-2 text-[11px] font-semibold tracking-[0.24em] uppercase sm:inline">mindmap</span>
+      <span className="hidden px-2 text-[11px] font-semibold tracking-[0.24em] uppercase sm:inline">
+        mindmap
+      </span>
       <Sep />
       <button
         type="button"
@@ -31,10 +37,18 @@ export function Toolbar() {
       <div className="flex-1" />
 
       <div className="hidden items-center md:flex">
-        <Btn title="Раскладка: вправо" active={doc.layout === 'right'} onClick={() => s().setLayoutMode('right')}>
+        <Btn
+          title="Раскладка: вправо"
+          active={doc.layout === 'right'}
+          onClick={() => s().setLayoutMode('right')}
+        >
           <Icon name="right" />
         </Btn>
-        <Btn title="Раскладка: в обе стороны" active={doc.layout === 'both'} onClick={() => s().setLayoutMode('both')}>
+        <Btn
+          title="Раскладка: в обе стороны"
+          active={doc.layout === 'both'}
+          onClick={() => s().setLayoutMode('both')}
+        >
           <Icon name="both" />
         </Btn>
         <Btn title="Раскладка: вниз" active={doc.layout === 'down'} onClick={() => s().setLayoutMode('down')}>
@@ -69,7 +83,11 @@ export function Toolbar() {
       <Btn title="Горячие клавиши (?)" onClick={() => s().setHelp(true)}>
         <Icon name="help" />
       </Btn>
-      <Btn title={`Инспектор (${ALT}+2)`} active={settings.inspector} onClick={() => set('inspector', !settings.inspector)}>
+      <Btn
+        title={`Инспектор (${ALT}+2)`}
+        active={settings.inspector}
+        onClick={() => set('inspector', !settings.inspector)}
+      >
         <Icon name="inspector" />
       </Btn>
     </header>

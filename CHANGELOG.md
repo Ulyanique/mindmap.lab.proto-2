@@ -11,6 +11,38 @@
 ## [Unreleased]
 
 ### Added
+
+- **Доступность (a11y)**:
+  - узлы карты получили `role="treeitem"`, `aria-selected`, `aria-expanded`
+    (только когда у узла есть дочерние), `aria-level` и `aria-label` с полным
+    текстом узла; контейнер — `role="tree"` (`src/components/MapGraphic.tsx`);
+  - `Palette`/`Help`/`ContextMenu` стали модальными для клавиатуры:
+    `role="dialog"`/`aria-modal`, фокус переносится внутрь при открытии,
+    Tab/Shift+Tab циклически остаются в диалоге, фокус возвращается туда,
+    откуда диалог открыли — новый `src/lib/a11y.ts` (чистые функции
+    `focusablesIn`/`trapTabKey`) + `src/hooks/useFocusTrap.ts`;
+  - тосты (`App.tsx`) — `role="status"` + `aria-live="polite"`, озвучиваются
+    ассистивными технологиями без доп. действий пользователя;
+  - холст (`Canvas.tsx`) получил `role="application"` и `aria-label`.
+  - Не сделано (честно, по ROADMAP): клавиатурная навигация по дереву пока
+    двигает выделение глобальным хоткеем, а не переносит DOM-фокус между
+    узлами — полноценная screen-reader-навигация по холсту требует отдельной
+    модели фокуса и вынесена в план.
+  - `tests/a11y.test.ts` (7 тестов) — `focusablesIn`/`trapTabKey`.
+- **ESLint + Prettier**: `eslint.config.js` (flat config,
+  `@typescript-eslint`, `eslint-plugin-react-hooks` — только классические
+  `rules-of-hooks`/`exhaustive-deps`, без новых проверок React Compiler,
+  которые ругались на намеренные паттерны проекта), `.prettierrc.json`.
+  Новые скрипты `npm run lint`/`format`/`format:check`; весь существующий код
+  приведён к единому стилю одним прогоном `prettier --write .`; CI-заготовка
+  (`.github/workflows-updates/ci.yml`) прогоняет оба перед тестами.
+- **Версионирование формата `localStorage`**: новый `src/lib/schema.ts`
+  (`CURRENT_SCHEMA`, `runMigrations`, `MIGRATIONS`) — данные получают поле
+  `schema`; `load()` (`src/store/persistence.ts`) прогоняет миграции до
+  текущей версии перед `sanitizeDoc`, `save()` всегда пишет актуальную.
+  Пока зарегистрирован один тождественный шаг 0→1 (формат не менялся, только
+  появилось поле) — механизм готов для настоящего шага при следующем
+  изменении формата. `tests/schema.test.ts` (8 тестов).
 - **Контекстное меню** (правый клик / долгое нажатие на холсте, узле или связи):
   - новый `src/lib/contextMenu.ts` — чистая функция `buildContextMenu(target)`,
     строящая список пунктов по принципу «прогрессивного раскрытия»: холст,
@@ -48,10 +80,11 @@
 - `tests/layout.test.ts` (6 тестов) — раскладка дерева и `LayoutCache`.
 
 ### Changed
+
 - **Стор разбит на слайсы**: `src/store.ts` (750 строк, один объект на 60+
   методов) → `src/store/{index,types,helpers,persistence,docsSlice,
-  historySlice,selectionSlice,editingSlice,linksSlice,clipboardSlice,
-  viewSlice,uiSlice}.ts`. Публичное API не изменилось (`useStore`,
+historySlice,selectionSlice,editingSlice,linksSlice,clipboardSlice,
+viewSlice,uiSlice}.ts`. Публичное API не изменилось (`useStore`,
   `STORAGE_KEY`, `cancelFly` по-прежнему из `./store`), поведение проверено
   всем набором тестов (69/69 зелёных до и после).
 - `computeLayout` (`src/lib/layout.ts`) принимает необязательный `LayoutCache`:
@@ -63,6 +96,7 @@
   правок — токен сессии не может писать в `.github/workflows/` напрямую).
 
 ### Fixed
+
 — (в этом релизе исправлений поведения нет, см. `0.1.0` ниже)
 
 ## [0.1.0] — 2026-12-07
@@ -72,6 +106,7 @@
 зафиксирована (`0.0.0`).
 
 ### Added
+
 - `.gitignore` (`node_modules/`, `dist/`, кеши, редакторы) — отсутствовал.
 - Скрипты `npm run typecheck`, `npm test`, `npm run test:watch`;
   `npm run build` теперь прогоняет `tsc --noEmit` и тесты перед сборкой.
@@ -83,12 +118,14 @@
 - `README.md` переписан: быстрый старт, возможности, карта кода, ограничения.
 
 ### Changed
+
 - `sanitizeDoc(raw: any)` → `sanitizeDoc(raw: unknown)` с `isRecord`
   type-guard — убран последний `any`/`eslint-disable` на входе недоверенных
   данных (импорт JSON, `localStorage`).
 - Потолок истории undo/redo: 200 → 60 снимков документа.
 
 ### Fixed
+
 - Предпросмотр в песочнице отдавал `403 Blocked request` — Vite 7 проверяет
   `Host`; добавлены `server.host`/`server.allowedHosts` в `vite.config.ts`.
 - Ошибки сохранения в `localStorage` (переполнение квоты, приватный режим)

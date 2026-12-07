@@ -70,7 +70,10 @@ function colorSubmenu(current: string | undefined, onPick: (c: string | undefine
       action('color:none', 'По умолчанию', () => onPick(undefined), { checked: !current }),
       sep(),
       ...PALETTE.map((p) =>
-        action(`color:${p.key}`, p.label, () => onPick(p.key), { swatch: p.light, checked: current === p.key }),
+        action(`color:${p.key}`, p.label, () => onPick(p.key), {
+          swatch: p.light,
+          checked: current === p.key,
+        }),
       ),
     ],
     'palette',
@@ -81,7 +84,11 @@ function shapeSubmenu(current: Shape | undefined, onPick: (s: Shape) => void): S
   return submenu(
     'shape',
     'Форма',
-    SHAPES.map((o) => action(`shape:${o.value}`, o.label, () => onPick(o.value), { checked: (current ?? 'auto') === o.value })),
+    SHAPES.map((o) =>
+      action(`shape:${o.value}`, o.label, () => onPick(o.value), {
+        checked: (current ?? 'auto') === o.value,
+      }),
+    ),
     'shape',
   );
 }
@@ -90,7 +97,9 @@ function taskSubmenu(current: Task | undefined, onPick: (t: Task | undefined) =>
   return submenu(
     'task',
     'Задача',
-    TASKS.map((o) => action(`task:${String(o.value)}`, o.label, () => onPick(o.value), { checked: current === o.value })),
+    TASKS.map((o) =>
+      action(`task:${String(o.value)}`, o.label, () => onPick(o.value), { checked: current === o.value }),
+    ),
     'checkbox',
   );
 }
@@ -113,24 +122,36 @@ function nodeMenu(id: string): MenuNode[] {
 
   if (!multi) {
     items.push(action('edit', 'Редактировать текст', () => s.startEdit(id), { icon: 'edit', keys: 'F2' }));
-    items.push(action('add-child', 'Добавить дочерний узел', () => s.addChild(), { icon: 'plus', keys: 'Tab' }));
+    items.push(
+      action('add-child', 'Добавить дочерний узел', () => s.addChild(), { icon: 'plus', keys: 'Tab' }),
+    );
     if (!isRoot) {
       items.push(action('add-after', 'Добавить соседний снизу', () => s.addSibling(true), { keys: 'Enter' }));
-      items.push(action('add-before', 'Добавить соседний сверху', () => s.addSibling(false), { keys: 'Shift+Enter' }));
+      items.push(
+        action('add-before', 'Добавить соседний сверху', () => s.addSibling(false), { keys: 'Shift+Enter' }),
+      );
     }
     items.push(sep());
 
     const moveItems: MenuNode[] = [];
-    if (outdentNode(doc, id)) moveItems.push(action('outdent', 'Повысить уровень', () => s.outdent(), { keys: `${ALT}+←` }));
-    if (indentNode(doc, id)) moveItems.push(action('indent', 'Понизить уровень', () => s.indent(), { keys: `${ALT}+→` }));
-    if (shiftSibling(doc, id, -1)) moveItems.push(action('up', 'Выше среди соседних', () => s.moveSel(-1), { keys: `${ALT}+↑` }));
-    if (shiftSibling(doc, id, 1)) moveItems.push(action('down', 'Ниже среди соседних', () => s.moveSel(1), { keys: `${ALT}+↓` }));
+    if (outdentNode(doc, id))
+      moveItems.push(action('outdent', 'Повысить уровень', () => s.outdent(), { keys: `${ALT}+←` }));
+    if (indentNode(doc, id))
+      moveItems.push(action('indent', 'Понизить уровень', () => s.indent(), { keys: `${ALT}+→` }));
+    if (shiftSibling(doc, id, -1))
+      moveItems.push(action('up', 'Выше среди соседних', () => s.moveSel(-1), { keys: `${ALT}+↑` }));
+    if (shiftSibling(doc, id, 1))
+      moveItems.push(action('down', 'Ниже среди соседних', () => s.moveSel(1), { keys: `${ALT}+↓` }));
     if (moveItems.length) {
       items.push(submenu('move', 'Переместить', moveItems, 'move'));
     }
 
-    items.push(action('duplicate', 'Дублировать ветку', () => s.duplicate(), { icon: 'copy', keys: `${MOD}+D` }));
-    items.push(action('link', 'Связать с другим узлом', () => s.startLink(), { icon: 'link', keys: `${MOD}+L` }));
+    items.push(
+      action('duplicate', 'Дублировать ветку', () => s.duplicate(), { icon: 'copy', keys: `${MOD}+D` }),
+    );
+    items.push(
+      action('link', 'Связать с другим узлом', () => s.startLink(), { icon: 'link', keys: `${MOD}+L` }),
+    );
     items.push(sep());
     if (node.children.length > 0) {
       items.push(
@@ -151,18 +172,28 @@ function nodeMenu(id: string): MenuNode[] {
   items.push(sep());
 
   items.push(
-    action('copy', 'Копировать', () => {
-      const t = s.copySel();
-      if (t) void copyText(t, 'Скопировано');
-    }, { icon: 'copy', keys: `${MOD}+C` }),
+    action(
+      'copy',
+      'Копировать',
+      () => {
+        const t = s.copySel();
+        if (t) void copyText(t, 'Скопировано');
+      },
+      { icon: 'copy', keys: `${MOD}+C` },
+    ),
   );
   const canDelete = topLevel(doc, s.sel).some((i) => i !== doc.root);
   if (canDelete) {
     items.push(
-      action('cut', 'Вырезать', () => {
-        const t = s.cutSel();
-        if (t) void copyText(t, 'Вырезано');
-      }, { keys: `${MOD}+X` }),
+      action(
+        'cut',
+        'Вырезать',
+        () => {
+          const t = s.cutSel();
+          if (t) void copyText(t, 'Вырезано');
+        },
+        { keys: `${MOD}+X` },
+      ),
     );
   }
   if (s.clip) {
@@ -189,9 +220,7 @@ function linkMenu(id: string): MenuNode[] {
   const link = doc.links.find((l) => l.id === id);
   if (!link) return [];
   if (s.selLink !== id) s.selectLink(id);
-  return [
-    action('delete-link', 'Удалить связь', () => s.deleteLink(id), { icon: 'trash', danger: true }),
-  ];
+  return [action('delete-link', 'Удалить связь', () => s.deleteLink(id), { icon: 'trash', danger: true })];
 }
 
 function canvasMenu(): MenuNode[] {
@@ -212,9 +241,18 @@ function canvasMenu(): MenuNode[] {
       'layout',
       'Раскладка',
       [
-        action('layout:right', 'Вправо', () => s.setLayoutMode('right'), { icon: 'right', checked: doc.layout === 'right' }),
-        action('layout:both', 'В обе стороны', () => s.setLayoutMode('both'), { icon: 'both', checked: doc.layout === 'both' }),
-        action('layout:down', 'Вниз', () => s.setLayoutMode('down'), { icon: 'down', checked: doc.layout === 'down' }),
+        action('layout:right', 'Вправо', () => s.setLayoutMode('right'), {
+          icon: 'right',
+          checked: doc.layout === 'right',
+        }),
+        action('layout:both', 'В обе стороны', () => s.setLayoutMode('both'), {
+          icon: 'both',
+          checked: doc.layout === 'both',
+        }),
+        action('layout:down', 'Вниз', () => s.setLayoutMode('down'), {
+          icon: 'down',
+          checked: doc.layout === 'down',
+        }),
       ],
       'map',
     ),
@@ -243,8 +281,12 @@ function canvasMenu(): MenuNode[] {
     ),
   );
   items.push(sep());
-  items.push(action('undo', 'Отменить', () => s.undo(), { icon: 'undo', keys: `${MOD}+Z`, disabled: !canUndo }));
-  items.push(action('redo', 'Повторить', () => s.redo(), { icon: 'redo', keys: `${MOD}+Shift+Z`, disabled: !canRedo }));
+  items.push(
+    action('undo', 'Отменить', () => s.undo(), { icon: 'undo', keys: `${MOD}+Z`, disabled: !canUndo }),
+  );
+  items.push(
+    action('redo', 'Повторить', () => s.redo(), { icon: 'redo', keys: `${MOD}+Shift+Z`, disabled: !canRedo }),
+  );
   items.push(sep());
   items.push(action('help', 'Горячие клавиши', () => s.setHelp(true), { icon: 'help', keys: '?' }));
 

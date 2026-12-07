@@ -7,10 +7,13 @@ interface NodeProps {
   b: Box;
   theme: ThemeName;
   exporting?: boolean;
+  /** Полный текст узла — для `aria-label` (не усечённый/перенесённый, как `b.lines`). */
+  label?: string;
+  selected?: boolean;
 }
 
 /** Один узел. Используется и на холсте, и в экспорте, и как «призрак» при перетаскивании. */
-export function NodeShape({ b, theme, exporting }: NodeProps) {
+export function NodeShape({ b, theme, exporting, label, selected }: NodeProps) {
   const th = THEMES[theme];
   const col = colorOf(b.color, theme);
   const fill = b.shape === 'fill';
@@ -34,7 +37,15 @@ export function NodeShape({ b, theme, exporting }: NodeProps) {
   }
 
   return (
-    <g className="nd" data-node={exporting ? undefined : b.id}>
+    <g
+      className="nd"
+      data-node={exporting ? undefined : b.id}
+      role={exporting ? undefined : 'treeitem'}
+      aria-level={exporting ? undefined : b.depth + 1}
+      aria-selected={exporting ? undefined : selected}
+      aria-expanded={exporting || !b.kids ? undefined : !b.collapsed}
+      aria-label={exporting ? undefined : label}
+    >
       {!exporting && <rect x={b.x} y={b.y} width={b.w} height={b.h} fill="transparent" />}
       {b.shape === 'fill' && <rect x={b.x} y={b.y} width={b.w} height={b.h} fill={col ?? th.ink} />}
       {b.shape === 'box' && (
@@ -49,7 +60,14 @@ export function NodeShape({ b, theme, exporting }: NodeProps) {
         />
       )}
       {b.shape === 'line' && (
-        <line x1={b.x} x2={b.x + b.w} y1={b.y + b.h} y2={b.y + b.h} stroke={col ?? th.edge} strokeWidth={1.5} />
+        <line
+          x1={b.x}
+          x2={b.x + b.w}
+          y1={b.y + b.h}
+          y2={b.y + b.h}
+          stroke={col ?? th.edge}
+          strokeWidth={1.5}
+        />
       )}
 
       {b.task && (
@@ -131,13 +149,15 @@ interface Props {
   theme: ThemeName;
   edge: EdgeStyle;
   exporting?: boolean;
+  /** Текущее выделение — для `aria-selected` на узлах (см. NodeShape). */
+  sel?: string[];
 }
 
-export const MapGraphic = memo(function MapGraphic({ doc, layout, theme, edge, exporting }: Props) {
+export const MapGraphic = memo(function MapGraphic({ doc, layout, theme, edge, exporting, sel }: Props) {
   const th = THEMES[theme];
   const { boxes, order } = layout;
   return (
-    <g>
+    <g role={exporting ? undefined : 'tree'} aria-label={exporting ? undefined : 'Карта разума'}>
       {order.slice(1).map((id) => {
         const c = boxes[id];
         const p = boxes[doc.nodes[id].parent!];
@@ -169,7 +189,14 @@ export const MapGraphic = memo(function MapGraphic({ doc, layout, theme, edge, e
       })}
 
       {order.map((id) => (
-        <NodeShape key={id} b={boxes[id]} theme={theme} exporting={exporting} />
+        <NodeShape
+          key={id}
+          b={boxes[id]}
+          theme={theme}
+          exporting={exporting}
+          label={exporting ? undefined : doc.nodes[id]?.text.replace(/\s+/g, ' ').trim() || 'Пустой узел'}
+          selected={!exporting && sel?.includes(id)}
+        />
       ))}
     </g>
   );

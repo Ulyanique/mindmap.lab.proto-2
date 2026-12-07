@@ -78,7 +78,11 @@ export async function exportAs(kind: ExportKind) {
   try {
     switch (kind) {
       case 'json':
-        download(`${name}.mindmap.json`, JSON.stringify({ app: 'mindmap', version: 1, docs: [doc] }, null, 2), 'application/json');
+        download(
+          `${name}.mindmap.json`,
+          JSON.stringify({ app: 'mindmap', version: 1, docs: [doc] }, null, 2),
+          'application/json',
+        );
         break;
       case 'json-all':
         download(
@@ -130,7 +134,10 @@ export async function copyText(text: string, message = 'Скопировано')
 export function copyAs(kind: 'txt' | 'md') {
   const s = useStore.getState();
   const doc = s.docs[s.activeId];
-  void copyText(kind === 'md' ? toMarkdown(doc) : toOutline(doc, [doc.root]), kind === 'md' ? 'Markdown скопирован' : 'Текст скопирован');
+  void copyText(
+    kind === 'md' ? toMarkdown(doc) : toOutline(doc, [doc.root]),
+    kind === 'md' ? 'Markdown скопирован' : 'Текст скопирован',
+  );
 }
 
 /* ---------- импорт ---------- */
@@ -153,7 +160,13 @@ export async function readImport(file: File): Promise<Doc[]> {
       throw new Error('некорректный JSON');
     }
     const bag = data as { docs?: unknown; doc?: unknown } | null;
-    const raws: unknown[] = Array.isArray(data) ? data : Array.isArray(bag?.docs) ? bag.docs : bag?.doc ? [bag.doc] : [data];
+    const raws: unknown[] = Array.isArray(data)
+      ? data
+      : Array.isArray(bag?.docs)
+        ? bag.docs
+        : bag?.doc
+          ? [bag.doc]
+          : [data];
     const docs = raws.map(sanitizeDoc).filter((d): d is Doc => d !== null);
     if (!docs.length) throw new Error('в файле нет карт');
     return docs;
@@ -207,5 +220,9 @@ export function centerOnFocus() {
   const b = computeLayout(s.docs[s.activeId]).boxes[s.focus];
   if (!b) return;
   const v = s.views[s.activeId] ?? HOME;
-  s.flyTo({ k: v.k, x: s.viewport.w / 2 - (b.x + b.w / 2) * v.k, y: s.viewport.h / 2 - (b.y + b.h / 2) * v.k });
+  s.flyTo({
+    k: v.k,
+    x: s.viewport.w / 2 - (b.x + b.w / 2) * v.k,
+    y: s.viewport.h / 2 - (b.y + b.h / 2) * v.k,
+  });
 }

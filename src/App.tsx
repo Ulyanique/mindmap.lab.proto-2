@@ -27,10 +27,7 @@ export default function App() {
   // Переживает перерисовки: позволяет computeLayout не пересчитывать перенос
   // текста для узлов, которые не менялись (см. комментарий к LayoutCache).
   const layoutCache = useRef<LayoutCache>(new Map());
-  const layout = useMemo(
-    () => computeLayout(doc, editId, draft, layoutCache.current),
-    [doc, editId, draft],
-  );
+  const layout = useMemo(() => computeLayout(doc, editId, draft, layoutCache.current), [doc, editId, draft]);
   const ref = useRef({ doc, layout });
   ref.current = { doc, layout };
 
@@ -78,6 +75,8 @@ export default function App() {
           {toast && (
             <div
               key={toast.id}
+              role="status"
+              aria-live="polite"
               className="toast pointer-events-none absolute bottom-3 left-3 border border-ink bg-ink px-3 py-1.5 text-[11px] text-paper"
             >
               {toast.text}

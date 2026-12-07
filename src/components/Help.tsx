@@ -1,5 +1,7 @@
+import { useRef } from 'react';
 import { useStore } from '../store';
 import { ALT, MOD } from '../lib/view';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 import { Icon } from './Icon';
 import { Kbd } from './ui';
 
@@ -74,15 +76,26 @@ const SECTIONS: { title: string; rows: [string, string[]][] }[] = [
 
 export function Help() {
   const close = () => useStore.getState().setHelp(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(panelRef, true);
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-paper/70 p-3" onMouseDown={close}>
       <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Горячие клавиши"
         className="flex max-h-full w-[860px] max-w-full flex-col border border-ink bg-paper"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex h-10 shrink-0 items-center justify-between border-b border-line pl-4">
           <span className="text-[10px] tracking-[0.2em] uppercase">Горячие клавиши</span>
-          <button type="button" onClick={close} title="Закрыть (Esc)" className="flex h-10 w-10 items-center justify-center hover:bg-hover">
+          <button
+            type="button"
+            onClick={close}
+            title="Закрыть (Esc)"
+            className="flex h-10 w-10 items-center justify-center hover:bg-hover"
+          >
             <Icon name="x" size={14} />
           </button>
         </div>

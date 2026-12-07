@@ -54,13 +54,26 @@ export function StatusBar() {
         >
           {Math.round(view.k * 100)}%
         </button>
-        <Btn title="Приблизить" onClick={() => zoomBy(1.25)} className="h-6 min-w-6 coarse:h-10 coarse:min-w-10">
+        <Btn
+          title="Приблизить"
+          onClick={() => zoomBy(1.25)}
+          className="h-6 min-w-6 coarse:h-10 coarse:min-w-10"
+        >
           <Icon name="plus" size={12} />
         </Btn>
-        <Btn title="Вписать в экран" onClick={fitToScreen} className="h-6 min-w-6 coarse:h-10 coarse:min-w-10">
+        <Btn
+          title="Вписать в экран"
+          onClick={fitToScreen}
+          className="h-6 min-w-6 coarse:h-10 coarse:min-w-10"
+        >
           <Icon name="fit" size={13} />
         </Btn>
-        <Btn title="Миникарта" active={minimap} onClick={() => set('minimap', !minimap)} className="h-6 min-w-6 coarse:h-10 coarse:min-w-10">
+        <Btn
+          title="Миникарта"
+          active={minimap}
+          onClick={() => set('minimap', !minimap)}
+          className="h-6 min-w-6 coarse:h-10 coarse:min-w-10"
+        >
           <Icon name="minimap" size={13} />
         </Btn>
       </div>

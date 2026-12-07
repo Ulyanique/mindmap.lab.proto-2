@@ -15,7 +15,10 @@ export function createHistorySlice(): Slice<HistorySlice> {
         const prev = h.past[h.past.length - 1];
         set({
           docs: { ...s.docs, [s.activeId]: prev },
-          history: { ...s.history, [s.activeId]: { past: h.past.slice(0, -1), future: [cur(), ...h.future] } },
+          history: {
+            ...s.history,
+            [s.activeId]: { past: h.past.slice(0, -1), future: [cur(), ...h.future] },
+          },
           editing: null,
           linkFrom: null,
           selLink: null,

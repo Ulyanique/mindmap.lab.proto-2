@@ -34,7 +34,14 @@ export function createDocsSlice(init: DocsInit): Slice<DocsSlice> {
       const s = get();
       if (!s.docs[id] || id === s.activeId) return;
       if (s.editing) s.commitEdit();
-      set({ activeId: id, sel: [s.docs[id].root], focus: s.docs[id].root, selLink: null, linkFrom: null, editing: null });
+      set({
+        activeId: id,
+        sel: [s.docs[id].root],
+        focus: s.docs[id].root,
+        selLink: null,
+        linkFrom: null,
+        editing: null,
+      });
     },
     deleteDoc: (id) => {
       const s = get();
@@ -60,7 +67,13 @@ export function createDocsSlice(init: DocsInit): Slice<DocsSlice> {
         order,
         activeId: active,
         ...(id === s.activeId
-          ? { sel: [docs[active].root], focus: docs[active].root, selLink: null, linkFrom: null, editing: null }
+          ? {
+              sel: [docs[active].root],
+              focus: docs[active].root,
+              selLink: null,
+              linkFrom: null,
+              editing: null,
+            }
           : {}),
       });
       get().notify('Карта удалена');

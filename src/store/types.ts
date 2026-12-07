@@ -40,7 +40,8 @@ export interface Clip {
 export type PaletteMode = 'all' | 'nodes' | null;
 
 /** Что именно было нажато правой кнопкой/долгим тапом — контекст для меню. */
-export type ContextMenuTarget = { kind: 'node'; id: string } | { kind: 'link'; id: string } | { kind: 'canvas' };
+export type ContextMenuTarget =
+  { kind: 'node'; id: string } | { kind: 'link'; id: string } | { kind: 'canvas' };
 
 export interface ContextMenuState {
   x: number;
@@ -58,6 +59,8 @@ export interface Persisted {
   activeId: string;
   views: Record<string, View>;
   settings: Partial<Settings>;
+  /** Версия формата (см. `lib/schema.ts`) — пишется при сохранении, читается `load()`. */
+  schema?: number;
 }
 
 export interface DocsSlice {

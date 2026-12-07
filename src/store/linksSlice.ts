@@ -24,7 +24,9 @@ export function createLinksSlice(): Slice<LinksSlice> {
         set({ linkFrom: null });
         if (!from || !doc.nodes[from] || !doc.nodes[target]) return;
         if (from === target) return get().notify('Нельзя связать узел с самим собой');
-        if (doc.links.some((l) => (l.from === from && l.to === target) || (l.from === target && l.to === from)))
+        if (
+          doc.links.some((l) => (l.from === from && l.to === target) || (l.from === target && l.to === from))
+        )
           return get().notify('Связь уже существует');
         apply(
           { ...doc, links: [...doc.links, { id: uid(), from, to: target }] },

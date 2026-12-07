@@ -423,7 +423,13 @@ export interface Drop {
   zone: 'child' | 'before' | 'after';
 }
 
-export function dropTarget(layout: Layout, doc: Doc, x: number, y: number, exclude: Set<string>): Drop | null {
+export function dropTarget(
+  layout: Layout,
+  doc: Doc,
+  x: number,
+  y: number,
+  exclude: Set<string>,
+): Drop | null {
   const vertical = doc.layout !== 'down';
   const m = 6;
   for (const id of layout.order) {
