@@ -102,6 +102,71 @@ npm run preview      # собранный dist локально
 
 Node.js 20+ (см. `engines` в `package.json`; CI использует 22).
 
+## Визуальная проверка в настоящем браузере
+
+`vitest`/`jsdom` не рендерят реальный layout/CSS/шрифты — для визуальной
+проверки (скриншот страницы, реальный рендер canvas-раскладки, проверка
+тем/адаптивной вёрстки) нужен настоящий браузерный движок. В песочнице нет
+системного Chrome и нет `sudo`/apt для установки системных библиотек
+(`libnss3`, `libatk*` и т. п.), поэтому обычный
+`npx playwright install --with-deps chromium` здесь не сработает. Рабочий
+способ — пакет [`@sparticuz/chromium`](https://github.com/Sparticuz/chromium):
+он несёт сам бинарник Chromium (`headless_shell`) **и** архив совместимых
+библиотек Amazon Linux 2023, которые распаковывает сам, без обращения к
+системному пакетному менеджеру — то есть реально «все библиотеки в
+комплекте». Пакет определяет, что он в Lambda, по переменным окружения
+`AWS_EXECUTION_ENV`/`AWS_LAMBDA_FUNCTION_NAME` — вне Lambda их нужно
+подставить вручную, иначе он попытается взять системные библиотеки и
+упадёт с `error while loading shared libraries: libnspr4.so`. Проверено в
+этой песочнице (Debian 12) — работает:
+
+```bash
+npm install --no-save @sparticuz/chromium puppeteer-core
+```
+
+```js
+// shot.mjs
+import chromium from '@sparticuz/chromium';
+import puppeteer from 'puppeteer-core';
+
+const browser = await puppeteer.launch({
+  args: chromium.args,
+  executablePath: await chromium.executablePath(),
+  headless: 'shell',
+  defaultViewport: { width: 1280, height: 800 },
+});
+const page = await browser.newPage();
+await page.goto(process.argv[2], { waitUntil: 'networkidle0' });
+await page.screenshot({ path: process.argv[3], fullPage: true });
+await browser.close();
+```
+
+```bash
+# раздать dist (или npm run dev) на каком-то порту, затем:
+AWS_EXECUTION_ENV=AWS_Lambda_nodejs22.x AWS_LAMBDA_FUNCTION_NAME=shot \
+  node shot.mjs http://localhost:8731/index.html shot.png
+```
+
+Без двух переменных окружения в начале команды бинарник не найдёт свои же
+библиотеки — это не опечатка, а то, как пакет решает, распаковывать ли
+`al2023.tar.br`. Значения переменных произвольные, важно само их наличие.
+
+Нюансы:
+
+- Это `headless_shell` (сборка без GUI, только headless) — подходит для
+  скриншотов/автоматизации, не для интерактивного просмотра глазами внутри
+  песочницы; смотреть результат — через `read_file` на сохранённый
+  `.png`/`.jpg`.
+- Из шрифтов внутри пакета есть только Open Sans (латиница, греческий,
+  кириллица) — кириллический текст интерфейса рендерится нормально, но
+  иконки/символы вне этого набора (например decorative glyphs) могут выйти
+  пустыми; это ограничение шрифтов скриншот-окружения, не баг приложения —
+  не путать одно с другим при разборе скриншота.
+- Не добавляй `@sparticuz/chromium`/`puppeteer-core` в `package.json` —
+  ставь разово (`--no-save`) для конкретной проверки и убирай за собой;
+  приложению в рантайме и CI они не нужны, это только инструмент агента/
+  разработчика для ручной визуальной проверки.
+
 ## Тесты
 
 `vitest` + `jsdom`. Файлы — `tests/*.test.ts`, конфиг — `vitest.config.ts`.
