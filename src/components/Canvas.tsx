@@ -2,8 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { cancelFly, useStore } from '../store';
 import { type Doc, descendants, topLevel } from '../lib/model';
 import { type Drop, type Layout, type Pt, dropTarget, linkGeom } from '../lib/layout';
-import { HOME, type View, fitView, zoomAt } from '../lib/view';
+import { HOME, MOD, type View, fitView, zoomAt } from '../lib/view';
 import { FONT_NODE, THEMES } from '../lib/theme';
+import { detectSwipe } from '../lib/gestures';
 import { MapGraphic, NodeShape } from './MapGraphic';
 
 interface Props {
@@ -18,6 +19,8 @@ type Drag =
       id: string;
       sx: number;
       sy: number;
+      t0: number;
+      pointerType: string;
       moved: boolean;
       ids: string[];
       exclude: Set<string>;
@@ -283,7 +286,19 @@ export function Canvas({ doc, layout }: Props) {
       const ids = topLevel(doc, cur).filter((i) => i !== doc.root);
       if (!ids.length) return;
       const exclude = new Set(ids.flatMap((i) => descendants(doc, i)));
-      start({ kind: 'node', id, sx: p.sx, sy: p.sy, moved: false, ids, exclude, additive, wasSel });
+      start({
+        kind: 'node',
+        id,
+        sx: p.sx,
+        sy: p.sy,
+        t0: Date.now(),
+        pointerType: e.pointerType,
+        moved: false,
+        ids,
+        exclude,
+        additive,
+        wasSel,
+      });
       return;
     }
     const lk = el.closest('[data-link]');
@@ -388,6 +403,18 @@ export function Canvas({ doc, layout }: Props) {
         const { doc: dd, layout: ll } = latest.current;
         const drop = dropTarget(ll, dd, p.x, p.y, d.exclude);
         if (drop) st.dropNodes(d.ids, drop);
+        else if (d.pointerType !== 'mouse') {
+          // Перетаскивание пальцем, не попавшее на точку сброса — проверяем,
+          // не был ли это свайп (быстрый «флик»), а не неточная попытка
+          // перенести ветку. См. lib/gestures.ts про выбор порогов.
+          const dir = detectSwipe({ dx: p.sx - d.sx, dy: p.sy - d.sy, durationMs: Date.now() - d.t0 });
+          if (dir === 'left') {
+            st.deleteSel();
+            st.notify(`Удалено свайпом · ${MOD}+Z — отменить`);
+          } else if (dir === 'right') {
+            st.toggleCollapse();
+          }
+        }
       } else if (!d.additive && d.wasSel && st.sel.length > 1) st.select([d.id]);
     }
   };

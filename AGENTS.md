@@ -69,6 +69,7 @@ src/
     contextMenu.ts            — buildContextMenu(target): пункты контекстного меню по контексту
     schema.ts                 — версия формата localStorage, runMigrations/MIGRATIONS
     a11y.ts                   — focusablesIn/trapTabKey для фокус-ловушек диалогов
+    gestures.ts               — detectSwipe: отличить свайп от неточного drag пальцем
     theme.ts, view.ts         — палитра цветов, шрифты, преобразования камеры
   components/              — UI: Canvas (жесты/рендер), MapGraphic (SVG узлов),
                               Toolbar/Sidebar/Inspector/StatusBar/MobileDock (панели),
@@ -166,6 +167,15 @@ AWS_EXECUTION_ENV=AWS_Lambda_nodejs22.x AWS_LAMBDA_FUNCTION_NAME=shot \
   ставь разово (`--no-save`) для конкретной проверки и убирай за собой;
   приложению в рантайме и CI они не нужны, это только инструмент агента/
   разработчика для ручной визуальной проверки.
+- Для проверки сенсорных жестов (см. `lib/gestures.ts`) `page.touchscreen`
+  из `puppeteer-core` умеет только `tap()`; для «долгого» синтетического
+  свайпа (несколько точек, контроль таймингов) нужен CDP напрямую —
+  `page.createCDPSession()` + `Input.dispatchTouchEvent` с
+  `type: 'touchStart' | 'touchMove' | 'touchEnd'`. Это реальные тач-события
+  с точки зрения браузера (не просто `el.dispatchEvent(new PointerEvent(...))`
+  из `page.evaluate` — тот способ не включается в активные указатели Chrome,
+  `setPointerCapture` на них кидает исключение), поэтому `Canvas.tsx`
+  реагирует на них так же, как на палец на настоящем устройстве.
 
 ## Тесты
 
@@ -190,6 +200,13 @@ AWS_EXECUTION_ENV=AWS_Lambda_nodejs22.x AWS_LAMBDA_FUNCTION_NAME=shot \
   считается, тест на ней всегда вернул бы пустой список.
 - `schema.test.ts` — `runMigrations`/`migrate` (`lib/schema.ts`): версии без
   поля `schema`, уже-текущая версия, версия новее кода, нет шага для версии.
+- `gestures.test.ts` — `detectSwipe` (`lib/gestures.ts`): пороги дистанции/
+  скорости/длительности и преобладания горизонтали над вертикалью, которые
+  отличают свайп от неточного перетаскивания узла пальцем; поведение в
+  реальном `Canvas.tsx` (что свайп влево/вправо на самом деле удаляет/
+  сворачивает узел) проверено отдельно вручную через `@sparticuz/chromium` +
+  синтетический touch-ввод по CDP (см. «Визуальная проверка» выше) — здесь
+  тестируется только сама функция принятия решения.
 
 Правило: добавляешь функцию в `lib/*` или метод в `store/*Slice.ts` — рядом
 добавляешь тест. Баг нашёлся в проде — сначала тест, который его
